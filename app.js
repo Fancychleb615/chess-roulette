@@ -212,14 +212,14 @@ function openPage(id) {
   const from = cur === 'ranks' || cur === 'look' ? pageFrom : { id: cur, over: !$('over').hidden };
   view(id);
   pageFrom = from;
-  const t = { room: 'Back to the room', tour: 'Back to the tournament', game: 'Back to the game', four: 'Back to the game', spin: 'Back to the wheel' }[from && from.id] || 'Back';
+  const t = { room: 'Back to the room', tour: 'Back to the tournament', run: 'Back to the run', game: 'Back to the game', four: 'Back to the game', spin: 'Back to the wheel' }[from && from.id] || 'Back';
   $('ranksHome').textContent = t; $('lookHome').textContent = t;
 }
 function closePage() {
   if ($('ranks').hidden && $('look').hidden) return;
   const f = pageFrom || { id: 'home' };
   view(f.id);
-  if (f.id === 'room' || f.id === 'tour') net.renderRoom();
+  if (f.id === 'room' || f.id === 'tour' || f.id === 'run') net.renderRoom();
   else if (f.id === 'game' && G) { render(); if (reviewing) drawArrows(); }
   else if (f.id === 'four') window.CR4.refresh();
   if (f.over) $('over').hidden = false;
@@ -292,7 +292,7 @@ function setDeck(ids) {
 function renderDeck() {
   const now = presetNow(), list = PRESETS.map(p => [p[0], p[1]]).concat(presetIds('mine').length ? [['mine', 'My mix']] : []);
   $('presets').innerHTML = list.map(([k, n]) => `<button type="button" data-k="${k}" aria-pressed="${k === now}">${n}</button>`).join('');
-  for (const id of ['roomDeck', 'tourDeck']) { $(id).innerHTML = list.map(([k, n]) => `<option value="${k}">${n} (${presetIds(k).length})</option>`).join(''); $(id).value = now; }
+  for (const id of ['roomDeck', 'tourDeck', 'runDeck']) { $(id).innerHTML = list.map(([k, n]) => `<option value="${k}">${n} (${presetIds(k).length})</option>`).join(''); $(id).value = now; }
   $('deck').innerHTML = E.EVENTS.map(e => `<label><input type="checkbox" value="${e.id}" ${deckOn.includes(e.id) ? 'checked' : ''}>${window.CRWheel.icon(e.id)}<span><b>${esc(e.name)}</b><small>${esc(e.desc)}</small></span></label>`).join('');
   $('deckSum').textContent = `Pick single events (${deckOn.length} of ${E.EVENTS.length} on)`;
 }
@@ -304,7 +304,7 @@ $('deck').addEventListener('change', e => {
   setDeck(on);
 });
 $('presets').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { setDeck(presetIds(b.dataset.k)); $('presets').querySelector(`[data-k="${b.dataset.k}"]`).focus(); } });
-for (const id of ['roomDeck', 'tourDeck']) $(id).addEventListener('change', e => setDeck(presetIds(e.target.value)));
+for (const id of ['roomDeck', 'tourDeck', 'runDeck']) $(id).addEventListener('change', e => setDeck(presetIds(e.target.value)));
 
 /* more ways to play: small tabs on the home page */
 function homeTab(k) {
@@ -412,33 +412,149 @@ let replaying = false;
 let G = null, sel = -1, flipped = false, drag = null, botBusy = false, botId = 0, reviewing = false;
 
 function startGame(o) {
-  const s = E.newGame(o.ev, o.seed);
-  G = Object.assign({ s, hist: [s], legal: E.legalMoves(s), fx: [], moves: [], reps: {}, myOffered: false }, o);
+  const build = E.is(o.ev, 'army') && !o.army, s = E.newGame(o.ev, o.seed, build ? {} : o.army);
+  G = Object.assign({ s, hist: [s], legal: build ? [] : E.legalMoves(s), fx: [], moves: [], reps: {}, myOffered: false }, o);
   G.reps[posKey(s)] = 1;
   initClock(o.tc);
   $('offer').hidden = true;
   if (G.mode === 'online' && !G.duckSeat && !G.watch && !o.restoring) store.set('cr.eloPend', { o: G.oppElo || 1200, ev: G.ev });
   if (G.duckSeat) G.ratingTxt = 'Three-player games are not rated.';
   $('side').appendChild($('chat'));
-  $('homeBtn').textContent = G.watch ? 'Stop watching' : G.tm ? 'Tournament' : 'Leave';
-  $('rvAgain').textContent = G.tm ? 'Back to the tournament' : 'Play again'; $('rvHome').hidden = !!G.tm;
+  $('homeBtn').textContent = G.watch ? 'Stop watching' : G.tm ? 'Tournament' : G.run ? 'All players' : 'Leave';
+  $('rvAgain').textContent = G.tm ? 'Back to the tournament' : G.run ? 'Back to the run' : 'Play again'; $('rvHome').hidden = !!(G.tm || G.run);
+  $('runMini').hidden = true; if (G.run) window.CRRun.drawMini();
   $('resign').hidden = G.my === 'd' || !!G.watch; $('drawBtn').hidden = !!G.duckSeat || !!G.watch;
   sel = -1; reviewing = false;
   flipped = G.my === 'b';
   view('game');
   $('side').hidden = false; $('review').hidden = true; $('evalbar').hidden = true;
-  $('chat').hidden = G.mode !== 'online';
+  $('chat').hidden = G.mode !== 'online' && !G.run;
+  $('build').hidden = true;
   $('arrows').innerHTML = '';
   const ev = E.EV[G.ev];
   $('evMini').innerHTML = (G.watch ? `<p class="watching">You are watching ${esc(G.names.w)} vs ${esc(G.names.b)}</p>` : '') + (ev.parts || [ev]).map(p => `<h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p>`).join('') + (G.duckSeat
     ? `<p style="margin-top:8px"><b>${G.my === 'd' ? 'You are the Duck!' : esc(G.names.d) + ' is the Duck.'}</b> The Duck picks where the duck goes after every move, and wins if both kings survive 40 moves or the game is a draw.</p>` : '');
+  if (build && !o.ended) { startBuild(); return; }
   render();
   if (!o.restoring) snd.play('start');
   maybeBot();
 }
 
+/* ---------- Army Builder: buy an army before the game starts ---------- */
+// G.build = { c: colour being built, army: 16 letters (see engine.js), pick: piece in hand, ready, theirs: the other
+// player is ready, got: finished armies, end: when time is up }. Online, armies are only sent once both are ready.
+const BUILD_MS = 60000, SHOP = ['q', 'r', 'b', 'n', 'p'], CLASSIC = E.ARMIES[0][1];
+function startBuild() {
+  const B = G.build = { c: G.mode === 'local' ? 'w' : G.my, army: CLASSIC, pick: 'q', ready: false, theirs: false, sent: false, got: {}, end: 0 };
+  if (G.mode === 'bot') { const R = E.rng(G.seed ^ 0xa2b1); B.got[E.opp(G.my)] = R() < 0.5 ? E.randomArmy(R) : E.ARMIES[Math.floor(R() * E.ARMIES.length)][1]; }
+  if (G.mode === 'online' && !G.watch || G.run) {
+    const was = ss.get('cr.army');
+    B.end = Date.now() + BUILD_MS;
+    if (was && was.seed === G.seed && E.armyOk(was.army)) { B.army = was.army; B.ready = !!was.ready; B.end = Math.min(B.end, was.end); if (B.ready) B.got[B.c] = B.army; }
+    keepArmy();
+  }
+  $('build').hidden = !!G.watch; $('drawBtn').hidden = true;
+  drawBuild();
+  snd.play('start');
+  if (G.mode === 'online') { if (!G.watch) sendArmy(true); }
+  else if (B.ready) lockArmy();
+}
+function keepArmy() { const B = G.build; if (B.end) ss.set('cr.army', { seed: G.seed, army: B.army, ready: B.ready, end: B.end }); }
+function drawBuild() {
+  const B = G.build;
+  G.s = E.newGame(G.ev, G.seed, B.c ? { [B.c]: B.army } : {}); G.hist = [G.s]; G.legal = []; sel = -1;
+  render();
+  if (G.watch) return;
+  const left = E.ARMY_MAX - E.armyCost(B.army), c = B.c, other = G.mode === 'local' ? '' : G.names[E.opp(c)];
+  $('buildLeft').innerHTML = `<b>${left}</b> point${left === 1 ? '' : 's'} left`;
+  $('buildShop').innerHTML = SHOP.concat('').map(t => `<button type="button" data-t="${t}" aria-pressed="${B.pick === t}" aria-label="${t ? `${PNAME[t]}, ${E.COST[t]} point${E.COST[t] === 1 ? '' : 's'}` : 'Remove a piece'}"${B.ready ? ' disabled' : t && E.COST[t] > left ? ' class="dear"' : ''}>${t ? `<span class="pc ${c}">${window.CRLook.glyph(c, t)}</span><small>${E.COST[t]}</small>` : '<span class="rub">✕</span><small>remove</small>'}</button>`).join('');
+  $('buildSets').innerHTML = E.ARMIES.map(([n], i) => `<button type="button" data-i="${i}" aria-pressed="${E.ARMIES[i][1] === B.army}"${B.ready ? ' disabled' : ''}>${n}</button>`).join('') + ['Surprise me', 'Clear'].map(n => `<button type="button" data-i="${n}"${B.ready ? ' disabled' : ''}>${n}</button>`).join('');
+  $('buildTitle').textContent = G.mode === 'local' ? `${cname(c)}, build your army` : 'Build your army';
+  $('buildGo').disabled = B.ready;
+  $('buildGo').textContent = B.ready ? 'Army locked in' : left >= 3 ? `Ready (${left} left)` : 'Ready';
+  $('buildNote').textContent = B.ready ? `Waiting for ${other}...` : G.mode === 'local' ? 'No peeking, other player!' : G.mode === 'online' ? (B.theirs ? `${other} is ready.` : `${other} is building too.`) : 'The bot has picked its army in secret.';
+  buildClock();
+}
+function buildClock() {
+  const B = G && G.build;
+  if (!B || !B.end) { $('buildTime').textContent = ''; return; }
+  const left = Math.max(0, Math.ceil((B.end - Date.now()) / 1000));
+  $('buildTime').textContent = B.ready ? '' : `${left} s`;
+  $('buildTime').classList.toggle('low', left <= 10);
+  if (!left && !B.ready) lockArmy();
+}
+setInterval(buildClock, 250);
+function setArmy(a) { G.build.army = a; keepArmy(); snd.play('move'); drawBuild(); }
+function buildTap(sq) {
+  const B = G.build, r = B.c === 'w' ? 7 - (sq >> 3) : sq >> 3, i = r * 8 + (sq & 7);
+  if (B.ready || G.watch || r > 1) return;
+  if (i === E.KING_AT || i === E.GUARD_AT) { toast('Your king and the pawn in front of him stay here'); return; }
+  const t = B.pick && B.pick !== B.army[i] ? B.pick : '.', a = B.army.slice(0, i) + t + B.army.slice(i + 1);
+  if (a === B.army) return;
+  if (t === 'p' && i < 8) { toast('Pawns can only stand in the front row'); return; }
+  if (!E.armyOk(a)) { toast(`Not enough points. A ${PNAME[t]} costs ${E.COST[t]}, so remove something first.`); return; }
+  setArmy(a);
+}
+$('buildShop').addEventListener('click', e => { const b = e.target.closest('button'); if (b && G && G.build) { G.build.pick = b.dataset.t; drawBuild(); const n = $('buildShop').querySelector(`[data-t="${b.dataset.t}"]`); if (n) n.focus(); } });
+$('buildSets').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || !G || !G.build || G.build.ready) return;
+  const i = b.dataset.i;
+  setArmy(i === 'Clear' ? '....k.......p...' : i === 'Surprise me' ? E.randomArmy(Math.random) : E.ARMIES[+i][1]);
+});
+$('buildGo').addEventListener('click', () => { if (G && G.build && !G.build.ready) lockArmy(); });
+function lockArmy() {
+  const B = G.build;
+  B.ready = true; B.got[B.c] = B.army; keepArmy();
+  if (G.mode === 'local' && B.c === 'w') {
+    B.c = 'b'; B.army = CLASSIC; B.ready = false; flipped = true;
+    drawBuild(); toast('Now Black builds. No peeking!');
+  } else if (G.mode === 'online') { sendArmy(); armiesIn(); }
+  else armiesIn();
+}
+// r: I am ready, a: my army (only when both are ready), q: tell me where you are
+function sendArmy(ask) {
+  const B = G.build, both = !B || (B.ready && B.theirs), a = both ? (B ? B.army : G.army[G.my]) : '';
+  if (B && a) B.sent = true;
+  net.send(16, { s: G.seed, r: !B || B.ready ? 1 : 0, a, q: ask ? 1 : 0 });
+}
+function onArmy(d, c) {
+  const B = G.build, a = E.armyOk(d.a) ? d.a : d.a ? CLASSIC : '';
+  if (d.s !== G.seed) return;
+  if (G.watch) {
+    if (!B || !a) return;
+    B.got[c] = a;
+    if (!armiesIn()) { const g = G; setTimeout(() => { if (G === g && G.build) net.resync(); }, 3000); }
+    return;
+  }
+  if (!B) { if (d.q && G.army) sendArmy(); return; }
+  if (d.r) B.theirs = true;
+  if (a && B.ready) B.got[c] = a;
+  if (d.q || (B.ready && B.theirs && !B.sent)) sendArmy();
+  if (!armiesIn()) drawBuild();
+}
+// Both armies are known: show them and start.
+function armiesIn() {
+  const B = G.build;
+  if (!B.got.w || !B.got.b) { drawBuild(); return false; }
+  G.army = { w: B.got.w, b: B.got.b }; G.build = null;
+  ss.del('cr.army');
+  const s = G.s = E.newGame(G.ev, G.seed, G.army);
+  G.hist = [s]; G.legal = E.legalMoves(s); G.reps = { [posKey(s)]: 1 };
+  if (G.mode === 'local') flipped = false;
+  $('build').hidden = true; $('drawBtn').hidden = !!G.watch;
+  if (G.mode === 'online') net.save();
+  if (G.run) window.CRRun.moved(G);
+  snd.play('rise');
+  render();
+  if (G.mode !== 'local') $('board').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  toast(G.mode === 'local' ? 'Both armies are ready. White starts.' : 'The armies are revealed!');
+  maybeBot();
+  return true;
+}
+
 const viewer = () => (G.mode === 'local' ? G.s.turn : G.my);
-const myTurn = () => G && !G.s.over && !reviewing && !botBusy && !G.duckPend && (G.mode === 'local' || G.s.turn === G.my);
+const myTurn = () => G && !G.build && !G.s.over && !reviewing && !botBusy && !G.duckPend && (G.mode === 'local' || G.s.turn === G.my);
 
 function shownState() { return reviewing ? G.hist[rv.idx] : G.duckPend ? G.duckPend.n : G.s; }
 const HOME_ROWS = [0, 1, 6, 7];
@@ -469,6 +585,11 @@ function render() {
     const v = viewer();
     vis = new Set();
     s.b.forEach((p, i) => { if ((p && p[0] === v) || !HOME_ROWS.includes(i >> 3)) vis.add(i); });
+  }
+  if (G.build) {
+    // the other army (or both, when watching) stays in the dark
+    const dark = G.watch ? HOME_ROWS : G.build.c === 'w' ? [0, 1] : [6, 7];
+    vis = new Set([...s.b.keys()].filter(i => !dark.includes(i >> 3)));
   }
   const shr = E.shrinkInfo(s), FX = window.CRFx, at = sq => (flipped ? 63 - sq : sq); // at: where a square is on the screen
   const old = G.show && !reviewing && !reduceMotion() && (G.show.swapped || G.show.collapsed) ? $('board').cloneNode(true) : null;
@@ -600,13 +721,18 @@ function renderTags(s) {
     const rt = G.elo && G.elo[c] ? ` <span class="elo">${G.elo[c]}</span>` : '';
     const clk = G.clk ? `<span class="clk" id="clk-${c}">${fmtClock(clockLeft(c))}</span>` : '';
     el.innerHTML = `<span>${c === 'w' ? '○' : '●'} ${esc(G.names[c])}${rt}</span>${chk}<span class="caps" aria-label="Captured pieces">${lostPieces(s, E.opp(c))}</span>${clk}`;
-    el.classList.toggle('turn', !s.over && (G.duckPend ? G.s : s).turn === c && !reviewing);
+    el.classList.toggle('turn', !s.over && !G.build && (G.duckPend ? G.s : s).turn === c && !reviewing);
   }
 }
 
 function renderTurn() {
   const s = G.s;
   let line, sub = '';
+  if (G.build && !s.over) {
+    $('turnLine').textContent = G.watch ? 'Both players are building their armies' : 'Build your army';
+    $('subLine').textContent = G.watch ? 'You see them when both are ready.' : 'Pick a piece, then tap a square in your two rows. Tap it again to take it back. Leave no holes near your king.';
+    return;
+  }
   if (s.over) line = s.over.winner ? `${G.names[s.over.winner]} wins` : 'Draw';
   else if (G.mode === 'local') line = `${cname(s.turn)} to move`;
   else if (G.watch) line = `${G.names[s.turn]} to move`;
@@ -668,6 +794,7 @@ $('board').addEventListener('pointerdown', e => {
   if (!G || reviewing) return;
   const sq = sqAt(e.clientX, e.clientY);
   if (sq < 0) return;
+  if (G.build) { buildTap(sq); return; }
   if (G.duckPend) {
     if (!canDuck()) return;
     if (G.duckPend.sqs.includes(sq)) putDuck(sq);
@@ -749,6 +876,14 @@ function withDuck(m, dk) {
   if (!E.is(G.ev, 'duck') || !Number.isInteger(dk) || dk < 0 || kingTaken(m)) return m;
   return E.duckSquares(E.step(G.s, m)).includes(dk) ? Object.assign({}, m, { duck: dk }) : m;
 }
+const findMove = d => G.legal.find(x => x.from === d.f && x.to === d.t && (x.promo || '') === (d.pr || ''));
+function replayMoves(list) {
+  for (const mv of list || []) {
+    const m = findMove(mv);
+    if (!m) break;
+    commit(withDuck(m, mv.dk), true);
+  }
+}
 // With three players the Duck wins draws and long games.
 function duckRule(over, ply) {
   if (!G.duckSeat || G.duckGone) return over;
@@ -797,6 +932,7 @@ function commit(m, remote, dropped, ck) {
   if (G.mode === 'online' && !remote && !replaying) net.send(2, { p: before.ply, f: m.from, t: m.to, pr: m.promo || '', dk, ck: G.clk ? Math.round(G.clk[before.turn]) : null });
   if (replaying) return;
   if (G.mode === 'online') net.save();
+  if (G.run) window.CRRun.moved(G);
   render();
   if (G.s.over) { const g = G; setTimeout(() => { if (G === g) endGame(); }, 700); return; }
   if (G.s.collapsed) toast('The edge of the board collapsed!');
@@ -867,7 +1003,7 @@ setInterval(() => {
 let botWorker = null;
 function getBot() {
   if (!botWorker) {
-    botWorker = new Worker('bot.js?v=10');
+    botWorker = new Worker('bot.js?v=11');
     botWorker.onmessage = e => {
       const { id, move } = e.data;
       if (!G || id !== botId || G.s.over) return;
@@ -882,7 +1018,7 @@ function getBot() {
   return botWorker;
 }
 function maybeBot() {
-  if (!G || G.mode !== 'bot' || G.s.over || G.s.turn === G.my) { botBusy = false; return; }
+  if (!G || G.mode !== 'bot' || G.build || G.s.over || G.s.turn === G.my) { botBusy = false; return; }
   botBusy = true; renderTurn();
   getBot().postMessage({ s: G.s, level: G.level, id: ++botId });
 }
@@ -892,10 +1028,12 @@ function finish(over) {
   if (!G || G.s.over) return;
   over = duckRule(over, 0);
   G.duckPend = null; clearTimeout(G.duckT);
+  G.build = null; $('build').hidden = true;
   G.s = Object.assign({}, G.s, { over });
   G.hist[G.hist.length - 1] = G.s;
   botId++; botBusy = false;
   $('offer').hidden = true;
+  if (G.run) window.CRRun.moved(G);
   endGame();
 }
 // Rated online games: a "pending loss" is saved when the game starts and replaced by the real result,
@@ -962,14 +1100,14 @@ function endGame() {
   else if (G.watch || G.my === 'd' || o.winner === 'd') title = `${G.names[o.winner]} wins`;
   else title = 'You lose';
   $('reviewBtn').hidden = false;
-  $('againBtn').textContent = G.tm ? 'To the tournament' : G.watch ? 'Back to the room' : G.duckSeat ? 'Play again' : 'Spin again';
-  $('overHome').hidden = !!G.tm;
+  $('againBtn').textContent = G.tm ? 'To the tournament' : G.run ? 'Back to the run' : G.watch ? 'Back to the room' : G.duckSeat ? 'Play again' : 'Spin again';
+  $('overHome').hidden = !!(G.tm || G.run);
   if (G.mode === 'online' && !G.watch) net.gameDone();
   setTimeout(() => snd.play('end'), 250);
   const king = (c, down) => ({ html: `<span class="pc ${c}">${window.CRLook.glyph(c, 'k')}</span>`, name: G.names[c], down });
   const ev = E.EV[G.ev], n = Math.ceil(G.s.ply / 2), w = o.winner;
   window.CRFx.end({
-    title, why: `${o.reason}.${G.tm ? window.CRT.note(G) : ''}`,
+    title, why: `${o.reason}.${G.tm ? window.CRT.note(G) : G.run ? window.CRRun.note(G) : ''}`,
     tone: !w ? 'draw' : G.mode === 'local' || G.watch ? 'none' : w === G.my ? 'win' : 'lose',
     kings: w === 'd' ? [{ html: '<span class="pc x">🦆</span>', name: G.names.d }] : w ? [king(w), king(E.opp(w), true)] : [king('w'), king('b')],
     chips: (ev.parts || [ev]).map(p => ({ icon: WH.icon(p.id), text: p.name })).concat({ text: `${n} move${n === 1 ? '' : 's'}` }),
@@ -1019,11 +1157,11 @@ function clearGame() {
   if (G) clearTimeout(G.duckT);
   G = null; stopSf();
 }
-// In a tournament every "home" button goes to the tournament page. Only its own Leave button leaves the room.
+// In a tournament or a Roulette Run every "home" button goes to the page of that room. Only its own Leave button leaves the room.
 function goHome(leave) {
-  if (leave !== true && net.isT()) {
+  if (leave !== true && net.hub()) {
     if (G && G.s.over) { reviewing = false; stopSf(); }
-    window.CRT.show();
+    net.hub().show();
     return;
   }
   window.CR4.stop();
@@ -1034,7 +1172,7 @@ function goHome(leave) {
 }
 $('homeBtn').addEventListener('click', () => {
   if (G && G.watch) { net.stopWatching(); return; }
-  if (G && G.tm) { goHome(); return; }
+  if (G && (G.tm || G.run)) { goHome(); return; }
   if (G && !G.s.over && G.mode === 'online' && G.my !== 'd') { net.send(3, {}); finish({ winner: E.opp(G.my), reason: `${G.names[G.my]} left the game` }); }
   goHome();
 });
@@ -1044,7 +1182,7 @@ $('logo').addEventListener('click', goHome);
 function again() {
   if (window.CR4.active()) { window.CR4.again(); return; }
   if (G && G.watch) { net.stopWatching(); return; }
-  if (!G || net.isT()) return goHome();
+  if (!G || net.hub()) return goHome();
   stopSf();
   if (G.mode === 'online') {
     net.askAgain();
@@ -1067,6 +1205,25 @@ function quitTour() {
   if (G && !G.s.over && G.tm && !G.watch) { net.send(3, {}); finish({ winner: E.opp(G.my), reason: `${G.names[G.my]} left the game` }); }
   goHome(true);
 }
+
+/* Roulette Run: a bot game that belongs to a round. old = the moves so far, after a refresh. */
+function runGame(p, old) {
+  botId++; botBusy = false; stopSf(); reviewing = false; drag = null;
+  const o = { mode: 'bot', run: p.run, my: p.my, level: p.level, myPref: p.my, names: botNames(p.my, p.level), ev: p.ev, seed: p.seed, tc: 'none' };
+  if (old) {
+    startGame(Object.assign(o, { army: old.army, restoring: true }));
+    if (G.build) return;
+    replaying = true;
+    try { replayMoves(old.moves); } finally { replaying = false; }
+    G.anim = null; G.fx = [];
+    render(); maybeBot();
+    return;
+  }
+  G = null;
+  doSpin(p.deck, p.ev, p.seed, () => { if (window.CRRun.wants(p.run)) startGame(o); else if (net.hub()) net.hub().show(); });
+  $('spinSub').textContent = `Round ${p.run.r + 1}. You play ${cname(p.my)} against the ${p.level} bot. Spinning...`;
+}
+function runTimeUp() { if (G && G.run && !G.s.over) finish({ winner: E.opp(G.my), reason: 'The round ran out of time' }); }
 
 /* ---------- home buttons ---------- */
 function botNames(my, level) {
@@ -1103,10 +1260,12 @@ const net = (() => {
   const myNr = () => (c && c.myActor() ? c.myActor().actorNr : 0);
   const inRoom = () => !!(c && c.isJoinedToRoom());
   // myRoomActorsArray() lists someone who refreshed twice, so use the list keyed by player number.
-  // Tournament rooms have 5-letter codes, normal rooms have 4.
+  // Tournament rooms have 5-letter codes, Roulette Runs have 6, normal rooms have 4. (Quick match: longer.)
   const isT = () => inRoom() && c.myRoom().name.length === 5;
-  const showRoom = () => { if (isT()) window.CRT.show(); else { view('room'); renderRoom(); } };
-  const roomOpen = () => isT() || !$('room').hidden;
+  const isRun = () => inRoom() && c.myRoom().name.length === 6;
+  const hub = () => (isT() ? window.CRT : isRun() ? window.CRRun : null); // the page that belongs to this kind of room
+  const showRoom = () => { if (hub()) hub().show(); else { view('room'); renderRoom(); } };
+  const roomOpen = () => !!hub() || !$('room').hidden;
   const actors = () => (inRoom() ? Object.values(c.myRoomActors()).sort((a, b) => a.actorNr - b.actorNr) : []);
   // Photon keeps its "suspended" flag after someone reconnects, so keep our own note of who is away.
   const awayNow = {};
@@ -1121,7 +1280,7 @@ const net = (() => {
   const seatOf = nr => (G && G.nr ? Object.keys(G.nr).find(k => G.nr[k] === nr) : null);
   const hello = () => send(10, { w: iWatch ? 1 : 0, n: myName, e: elo.get().r, f: elo4.get().r });
   // The people who take part in the next game: the first four who did not choose to watch.
-  const players = () => { const a = actors(); return quick || isT() ? a : a.filter(x => !(x.actorNr === myNr() ? iWatch : watchers[x.actorNr])).slice(0, 4); };
+  const players = () => { const a = actors(); return quick || hub() ? a : a.filter(x => !(x.actorNr === myNr() ? iWatch : watchers[x.actorNr])).slice(0, 4); };
   const tmKey = tm => (tm ? [tm.s, tm.r, tm.m].join() : '');
   const iAmWatching = () => !!(G && G.watch) || window.CR4.watching();
   const gameOn = () => G && G.mode === 'online' && !G.s.over;
@@ -1142,8 +1301,8 @@ const net = (() => {
     const four = store.get('cr.eloPend4', null);
     ss.del('cr.rj'); ss.del('cr.snap'); store.set('cr.eloPend4', null);
     if (!other) store.set('cr.eloPend', null);
-    if (G && G.mode === 'online') G = null;
-    window.CR4.stop(); window.CRT.stop();
+    if (G && (G.mode === 'online' || G.run)) clearGame();
+    window.CR4.stop(); window.CRT.stop(); window.CRRun.stop();
     if (other && four) store.set('cr.eloPend4', four);
     view('home'); status(why, true);
   }
@@ -1170,7 +1329,7 @@ const net = (() => {
     via = pi ? 'pi' : 'photon';
     const L = pi ? null : LBC(), LOBBY = pi ? 'lobby' : L.State.JoinedLobby, OFF = pi ? 'off' : L.State.Disconnected;
     let up = false;
-    c = pi ? new window.CRRelay(CFG.server) : new L(Photon.ConnectionProtocol.Wss, CFG.photonAppId, (CFG.appVersion || '1.0') + '-6');
+    c = pi ? new window.CRRelay(CFG.server) : new L(Photon.ConnectionProtocol.Wss, CFG.photonAppId, (CFG.appVersion || '1.0') + '-7');
     c.setUserId(uid);
     c.onStateChange = st => {
       inLobby = st === LOBBY;
@@ -1182,8 +1341,8 @@ const net = (() => {
         if (pi && !up) { piGone(); return; }
         if (code === 4001) { cancelGame('This game was opened in another tab, so it carries on there.', true); return; }
         const rj = ss.get('cr.rj');
-        if ((gameOn() || window.CR4.running() || window.CRT.playing()) && rj) { toast('Connection lost. Reconnecting...'); setTimeout(() => rejoin(rj.room, rj.quick), 1500); }
-        else if (pi && rj) { ss.del('cr.rj'); busy = false; if (roomOpen() || !$('tour').hidden) view('home'); status('The connection to the room was lost. Please make a new one.', true); }
+        if ((gameOn() || window.CR4.running() || window.CRT.playing() || window.CRRun.playing()) && rj) { toast('Connection lost. Reconnecting...'); setTimeout(() => rejoin(rj.room, rj.quick), 1500); }
+        else if (pi && rj) { ss.del('cr.rj'); busy = false; if (roomOpen() || !$('tour').hidden || !$('run').hidden) view('home'); status('The connection to the room was lost. Please make a new one.', true); }
       }
     };
     c.onError = (code, msg) => status('Connection problem: ' + msg, true);
@@ -1196,8 +1355,8 @@ const net = (() => {
         if (pi && was && was.boot !== c.boot) { cancelGame('The game server restarted, so your game was cancelled. It does not count.'); return; }
         rejoining = false; ss.del('cr.rj');
         abandonPenalty();
-        if (G && G.mode === 'online' && !G.s.over) { G = null; }
-        window.CR4.stop(); window.CRT.stop();
+        if (G && (G.run || (G.mode === 'online' && !G.s.over))) clearGame();
+        window.CR4.stop(); window.CRT.stop(); window.CRRun.stop();
         view('home');
         status('Your last game is over, so you could not rejoin it.', true);
         return;
@@ -1213,8 +1372,15 @@ const net = (() => {
       ss.set('cr.rj', { room: c.myRoom().name, quick, via, boot: c.boot || '' });
       autoWatch = true;
       hello();
-      if (isT()) window.CRT.load();
+      if (hub()) hub().load();
       history.replaceState(null, '', quick ? location.pathname : '?room=' + c.myRoom().name);
+      if (isRun()) {
+        // everybody keeps their own game here, so only the standings have to be asked for
+        rejoining = false; autoWatch = false;
+        if (opp()) send(8, {});
+        if (!(G && G.run && !G.s.over)) showRoom();
+        return;
+      }
       if (rejoining) {
         rejoining = false;
         if (opp()) {
@@ -1235,7 +1401,7 @@ const net = (() => {
         clearTimeout(waitT[a.actorNr]); delete waitT[a.actorNr];
         toast(`${oppName(a.actorNr)} is back`); chatLine('Game', `${oppName(a.actorNr)} reconnected.`);
         if (gameOn() && seatOf(a.actorNr) === 'd') G.duckAway = false;
-      } else if (!isT() && (gameOn() || spinning || window.CR4.running())) send(15, { b: 1 }); // someone new: tell them a game is on
+      } else if (!hub() && (gameOn() || spinning || window.CR4.running())) send(15, { b: 1 }); // someone new: tell them a game is on
       if (G && G.watch && isT() && seatOf(a.actorNr)) setTimeout(() => net.resync(), 2500); // their list of viewers is gone after a refresh
       window.CR4.refresh();
       if (roomOpen()) renderRoom();
@@ -1271,11 +1437,11 @@ const net = (() => {
     c.onEvent = (code, d, from) => {
       d = d && typeof d === 'object' ? d : {};
       if (code === 1) d = Safe.start(d);
-      if (code === 9) d = isT() ? { t: Safe.tour(d.t), game: d.game ? Safe.game(d.game) : null } : Safe.game(d);
+      if (code === 9) d = isRun() ? { t: Safe.run(d.t) } : isT() ? { t: Safe.tour(d.t), game: d.game ? Safe.game(d.game) : null } : Safe.game(d);
       if (code === 34) d = { game: d.game ? Safe.game(d.game) : null };
       if (code === 20 && !Safe.seats(d.seats)) return;
       awayNow[from] = false;
-      if ([2, 3, 6, 11, 12, 13, 14].includes(code) && !seatOf(from)) return; // a move or offer from someone who is not in my game
+      if ([2, 3, 6, 11, 12, 13, 14, 16].includes(code) && !seatOf(from)) return; // a move or offer from someone who is not in my game
       if (code === 33) { // someone wants to follow my match, or stops
         if (!d.on) { delete viewers[from]; return; }
         viewers[from] = String(d.k);
@@ -1285,10 +1451,12 @@ const net = (() => {
       if (code === 34) {
         if (!isT() || !watchKey || !d.game || tmKey(d.game.tm) !== watchKey || (gameOn() && !G.watch) || spinning) return;
         if (d.game.over && !(G && G.watch)) { toast('That game has just finished'); watchKey = ''; return; }
-        if (G && G.watch && G.seed === d.game.seed && d.game.moves.length <= G.moves.length && !d.game.over) return;
+        if (G && G.watch && G.seed === d.game.seed && d.game.moves.length <= G.moves.length && !d.game.over && !(G.build && d.game.army)) return;
         restore(d.game);
         return;
       }
+      if (isRun() && ![5, 8, 9, 10].includes(code)) { if (code >= 40) window.CRRun.onEvent(code, d, from); return; }
+      if (code >= 40) return;
       if (code >= 30) { if (isT()) window.CRT.onEvent(code, d, from); return; }
       if (code === 10) {
         names[from] = String(d.n || 'Player').slice(0, 16);
@@ -1312,6 +1480,7 @@ const net = (() => {
         busy = !!d.b;
         if (busy && autoWatch) askWatch(); else if (roomOpen()) renderRoom();
       }
+      else if (code === 16) { if (gameOn() && 'wb'.includes(seatOf(from))) onArmy(d, seatOf(from)); }
       else if (code === 2) {
         if (gameOn() && d.p > G.s.ply) { net.resync(); return; } // we missed a move
         if (!gameOn() || d.p !== G.s.ply) return;
@@ -1326,9 +1495,11 @@ const net = (() => {
       else if (code === 6) {
         if (gameOn() && (d.l === 'w' || d.l === 'b')) flag(d.l);
       } else if (code === 8) {
-        if (isT()) send(9, { t: window.CRT.state(), game: G && G.tm && seatOf(from) ? snapshot() : null }, false, [from]);
+        if (isRun()) { send(9, { t: window.CRRun.state() }, false, [from]); window.CRRun.board(from); }
+        else if (isT()) send(9, { t: window.CRT.state(), game: G && G.tm && seatOf(from) ? snapshot() : null }, false, [from]);
         else if (!busy && !iAmWatching()) send(9, snapshot(), false, [from]);
       }
+      else if (code === 9 && isRun()) window.CRRun.merge(d.t);
       else if (code === 9 && isT()) {
         window.CRT.merge(d.t);
         // take my opponent's copy of the game only if it is this match and has moves I missed
@@ -1352,7 +1523,7 @@ const net = (() => {
   function send(code, data, all, to) {
     if (!inRoom()) return;
     // in a tournament, moves and offers only go to my opponent and to whoever follows this match
-    if (isT() && G && G.tm && [2, 3, 6, 11, 12].includes(code)) { if (G.watch) return; to = [G.nr[E.opp(G.my)]].concat(fans()); }
+    if (isT() && G && G.tm && [2, 3, 6, 11, 12, 16].includes(code)) { if (G.watch) return; to = [G.nr[E.opp(G.my)]].concat(fans()); }
     c.raiseEvent(code, data, to ? { targetActors: to } : { receivers: all ? 1 : 0 }); // 1 = everyone including me, 0 = the others
   }
 
@@ -1376,7 +1547,7 @@ const net = (() => {
     if (!G || G.mode !== 'online') return { lobby: true };
     const w = G.duckPend && G.duckSeat ? G.duckPend.m : null;
     return {
-      tm: G.tm || null, ev: G.ev, seed: G.seed, deck: G.deck, white: G.nr.w, black: G.nr.b, duck: G.nr.d || 0, away: !!G.duckAway, gone: !!G.duckGone, wait: w ? { f: w.from, t: w.to, pr: w.promo || '' } : null, moves: G.moves, tc: G.tc, over: G.s.over || null,
+      tm: G.tm || null, ev: G.ev, seed: G.seed, deck: G.deck, white: G.nr.w, black: G.nr.b, duck: G.nr.d || 0, away: !!G.duckAway, gone: !!G.duckGone, wait: w ? { f: w.from, t: w.to, pr: w.promo || '' } : null, moves: G.moves, army: G.army || null, tc: G.tc, over: G.s.over || null,
       clk: G.clk ? { w: Math.round(clockLeft('w')), b: Math.round(clockLeft('b')), inc: G.clk.inc, live: G.clkLive } : null,
     };
   }
@@ -1396,24 +1567,19 @@ const net = (() => {
     const st = seats(d), my = st.my, had = G && G.watch;
     if (st.watch && d.over && !had) { busy = false; showRoom(); return; }
     busy = false; kind = d.duck ? 3 : 2;
-    startGame(Object.assign(st, { tm: d.tm || null, ev: E.EV[d.ev] ? d.ev : 'classic', seed: d.seed, tc: d.tc, deck: d.deck, restoring: true, duckAway: !!d.away && my !== 'd', duckGone: !!d.gone }));
+    startGame(Object.assign(st, { tm: d.tm || null, ev: E.EV[d.ev] ? d.ev : 'classic', seed: d.seed, tc: d.tc, deck: d.deck, army: d.army || null, ended: !!d.over, restoring: true, duckAway: !!d.away && my !== 'd', duckGone: !!d.gone }));
     replaying = true;
     try {
-      for (const mv of d.moves || []) {
-        const m = findMove(mv);
-        if (!m) break;
-        commit(withDuck(m, mv.dk), true);
-      }
+      replayMoves(d.moves);
       const wm = d.wait && !d.over && findMove(d.wait);
       if (wm) startDuck(wm);
     } finally { replaying = false; }
     if (d.clk && G.clk) { G.clk.w = d.clk.w; G.clk.b = d.clk.b; G.clkLive = !!d.clk.live; G.clkPause = !!G.duckPend; G.clkStart = performance.now(); }
     G.anim = null; G.fx = [];
-    render();
+    if (!G.build) render();
     if (d.over) { G.counted = !store.get('cr.eloPend', null); G.s = Object.assign({}, G.s, { over: d.over }); G.hist[G.hist.length - 1] = G.s; endGame(); }
     else if (!had) toast(st.watch ? `You are watching ${G.names.w} vs ${G.names.b}` : `Reconnected. You are ${cname(my)}.`);
   }
-  const findMove = d => G.legal.find(x => x.from === d.f && x.to === d.t && (x.promo || '') === (d.pr || ''));
   // Turn the player numbers in a start or sync message into names, ratings and my own seat.
   function seats(d) {
     const nr = { w: d.white, b: d.black };
@@ -1435,7 +1601,7 @@ const net = (() => {
 
   function renderRoom() {
     if (!inRoom()) return;
-    if (isT()) { window.CRT.draw(); return; }
+    if (hub()) { hub().draw(); return; }
     $('roomCode').textContent = quick ? 'Quick match' : c.myRoom().name;
     $('roomCode').style.fontSize = quick ? 'clamp(30px,7vw,48px)' : '';
     $('copyLink').hidden = quick;
@@ -1538,7 +1704,7 @@ const net = (() => {
   function leave() {
     for (const o of [watchers, viewers]) for (const k in o) delete o[k];
     iWatch = false; ss.del('cr.watch'); watchKey = ''; autoWatch = true;
-    ss.del('cr.rj'); ss.del('cr.snap'); window.CRT.stop();
+    ss.del('cr.rj'); ss.del('cr.snap'); window.CRT.stop(); window.CRRun.stop();
     for (const k in waitT) { clearTimeout(waitT[k]); delete waitT[k]; }
     busy = false; wantSync = false; lastDuck = 0;
     if (inRoom()) c.leaveRoom();
@@ -1574,7 +1740,7 @@ const net = (() => {
       if (isHost()) rematch(); else { send(4, {}); toast('Asked for a rematch. The host starts the game.'); }
     },
     save,
-    gameDone() { ss.del('cr.snap'); if (!isT()) send(15, { b: 0 }); },
+    gameDone() { ss.del('cr.snap'); if (!hub()) send(15, { b: 0 }); },
     resync() {
       if (G && G.watch && isT()) { send(33, { on: 1, k: watchKey }, false, [G.nr.w, G.nr.b]); return; }
       if (!wantSync) { wantSync = true; send(8, {}); }
@@ -1582,7 +1748,8 @@ const net = (() => {
     via: () => via,
     create() { quick = false; fresh(); connect(() => { status('Creating room...'); c.createRoom(newCode(4), Object.assign({ isVisible: false }, ROOM_OPTS(8))); }); },
     createTour() { quick = false; fresh(); connect(() => { status('Creating the tournament...'); c.createRoom(newCode(5), Object.assign({ isVisible: false }, ROOM_OPTS(8))); }); },
-    isT, hostNr, startMatch: onStart, spinning: () => spinning, room: () => c.myRoom().name,
+    createRun() { quick = false; fresh(); connect(() => { status('Creating the run...'); c.createRoom(newCode(6), Object.assign({ isVisible: false }, ROOM_OPTS(8))); }); },
+    isT, isRun, hub, hostNr, startMatch: onStart, spinning: () => spinning, room: () => c.myRoom().name,
     has: nr => actors().some(a => a.actorNr === nr),
     people: () => actors().map(a => ({ nr: a.actorNr, name: nameOf(a.actorNr), me: a.actorNr === myNr(), host: a.actorNr === hostNr(), away: isAway(a), r: a.actorNr === myNr() ? elo.get().r : elos[a.actorNr] || '...' })),
     join(code) { quick = false; fresh(); wanted = code; connect(() => { status('Joining ' + code + '...'); c.joinRoom(code); }); },
@@ -1593,10 +1760,11 @@ const net = (() => {
 $('create').addEventListener('click', () => net.create());
 $('quick').addEventListener('click', () => net.quick());
 $('tourNew').addEventListener('click', () => net.createTour());
+$('runNew').addEventListener('click', () => net.createRun());
 $('joinForm').addEventListener('submit', e => {
   e.preventDefault();
   const code = $('joinCode').value.trim().toUpperCase();
-  if (code.length < 4) { $('netStatus').textContent = 'Room codes have 4 letters, tournament codes have 5.'; return; }
+  if (code.length < 4) { $('netStatus').textContent = 'Room codes have 4 letters, tournaments have 5 and Roulette Runs have 6.'; return; }
   net.join(code);
 });
 $('hostSpin').addEventListener('click', () => net.hostStart());
@@ -1832,10 +2000,10 @@ document.addEventListener('keydown', e => {
 
 /* ---------- invite links ---------- */
 const roomParam = new URLSearchParams(location.search).get('room');
-if (roomParam && /^[A-Za-z]{4,5}$/.test(roomParam)) {
+if (roomParam && /^[A-Za-z]{4,6}$/.test(roomParam)) {
   playTab('online');
   $('joinCode').value = roomParam.toUpperCase();
-  $('netStatus').textContent = roomParam.length === 5 ? 'You were invited to a tournament! Set your name, then press Join.' : 'You were invited! Set your name, then press Join.';
+  $('netStatus').textContent = roomParam.length > 4 ? `You were invited to a ${roomParam.length === 5 ? 'tournament' : 'Roulette Run'}! Set your name, then press Join.` : 'You were invited! Set your name, then press Join.';
   $('joinCode').closest('.play').scrollIntoView({ block: 'center' });
 }
 
@@ -1888,6 +2056,6 @@ if (rj && rj.room) { $('netStatus').textContent = 'Reconnecting to your game...'
 else abandonPenalty();
 
 /* debugging hook for tests */
-window.CRX = { E, esc, snd, toast, net, view, closePage, goHome, clearGame, stat, rate4, toGame, quitTour, copyInvite, tc: () => tcPick, tcName: k => TC_NAME[k in TCS ? k : 'none'], deck: () => deckOn, myName: () => myName };
+window.CRX = { E, esc, snd, toast, net, view, closePage, goHome, clearGame, stat, rate4, toGame, quitTour, runGame, runTimeUp, copyInvite, tc: () => tcPick, tcName: k => TC_NAME[k in TCS ? k : 'none'], deck: () => deckOn, myName: () => myName };
 window.CRApp = { get G() { return G; }, commit, startGame };
 }

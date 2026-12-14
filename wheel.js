@@ -29,6 +29,7 @@
     zombie: 'M6 21V10a6 6 0 0 1 12 0v11M3 21h18M12 8v7M9.500 10.500h5',
     gravity: 'M12 2v13M6.500 9.500L12 15l5.500-5.500M4 20h16',
     swap: 'M3 8h17M16 4l4 4-4 4M21 16H4M8 12l-4 4 4 4',
+    army: 'M3 21V9l3 2 2-4 2 4 3-2v12zM17.500 3v9M13.500 7.500h8M16 21h5.500M16 17h5.500',
     dspin: 'M20 10a8.300 8.300 0 0 0-15.500-1M4 4v5h5M4 14a8.300 8.300 0 0 0 15.500 1M20 20v-5h-5',
   };
   const path = (id, w) => `<path d="${ICONS[id] || ICONS.classic}" fill="none" stroke="currentColor" stroke-width="${w || 2}" stroke-linecap="round" stroke-linejoin="round"/>`;

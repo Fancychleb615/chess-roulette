@@ -16,7 +16,7 @@ var module = undefined, exports = undefined; window.require = undefined; // set 
       let ws;
       try { ws = this.ws = new WebSocket(this.url); } catch (e) { setTimeout(() => this.down(0), 0); return; }
       const late = setTimeout(() => { if (!this.boot) { this.down(0); ws.close(); } }, 6000);
-      ws.onopen = () => this.say({ o: 'hi', v: 6, u: this.uid });
+      ws.onopen = () => this.say({ o: 'hi', v: 7, u: this.uid });
       ws.onclose = e => { clearTimeout(late); this.down(e.code); };
       ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (this.ws) this.got(m); };
     }
@@ -83,8 +83,9 @@ var module = undefined, exports = undefined; window.require = undefined; // set 
     const d = obj(v);
     if (d.four) { const f = four(d.four); return f ? { four: f } : { lobby: true }; }
     if (d.lobby || !d.white || !d.black) return { lobby: true };
-    const o = obj(d.over), c = obj(d.clk);
+    const o = obj(d.over), c = obj(d.clk), a = obj(d.army), ok = W.CR.armyOk;
     return Object.assign(start(d), {
+      army: ok(a.w) && ok(a.b) ? { w: a.w, b: a.b } : null,
       away: !!d.away, gone: !!d.gone, wait: d.wait ? move(d.wait) : null, moves: arr(d.moves).slice(0, 1500).map(move),
       over: d.over ? { winner: ['w', 'b', 'd'].includes(o.winner) ? o.winner : null, reason: word(o.reason, 80) } : null,
       clk: d.clk ? { w: ms(c.w), b: ms(c.b), inc: ms(c.inc), live: !!c.live } : null,
@@ -112,7 +113,13 @@ var module = undefined, exports = undefined; window.require = undefined; // set 
     const dk = deck(t.deck);
     return { fmt: ko ? 'ko' : 'rr', seed: seed(t.seed), tc: clock(t.tc), deck: dk.length ? dk : ['classic'], ps, rounds, cur, live: !!t.live, over: !!t.over, total };
   }
+  // a whole Roulette Run
+  function run(v) {
+    const t = obj(v), dk = deck(t.deck), ps = arr(t.ps).slice(0, 8).map(x => { const p = obj(x); return { nr: nr(p.nr), name: word(p.name, 16), lives: int(p.lives, 0, 4, 0), sh: p.sh ? 1 : 0, log: typeof p.log === 'string' && /^[Wwlsdx]{0,400}$/.test(p.log) ? p.log : '', w: int(p.w, 0, 400, 0), out: int(p.out, 0, 8, 0) }; });
+    if (!ps.length) return null;
+    return { seed: seed(t.seed), lim: [180, 300, 600].includes(t.lim) ? t.lim : 300, lvl: int(t.lvl, 0, 2, 0), deck: dk.length ? dk : ['classic'], ps, cur: int(t.cur, 0, 400, 0), live: !!t.live, over: !!t.over, first: int(t.first, -1, 7, -1), n: int(t.n, 0, 1e5, 0), dead: int(t.dead, 0, 8, 0), left: Math.max(0, ms(t.left)) };
+  }
 
   W.CRRelay = Relay;
-  W.CRSafe = { start, game, four, seats, tour, move, clock, deck, seed, word };
+  W.CRSafe = { start, game, four, seats, tour, run, move, clock, deck, seed, word };
 })(window);

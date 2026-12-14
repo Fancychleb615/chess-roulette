@@ -1,5 +1,5 @@
 // Chess Roulette bot: variant-aware alpha-beta search, runs in a Web Worker.
-importScripts('engine.js?v=10');
+importScripts('engine.js?v=11');
 const E = self.CR;
 const VAL = { p: 100, n: 310, b: 325, r: 500, q: 900, k: 0, f: 160, a: 130 };
 const WIN = 100000;

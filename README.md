@@ -10,6 +10,7 @@ Online chess where a roulette wheel picks a chaotic twist before every game. It 
 - **Rooms hold up to 8 people**: two players spin the wheel, three play Duck Chess where the third player is the duck, and up to four play four-player chess or 2v2 teams. Everyone else watches.
 - **Watching**: press *Just watch* in a room to sit out, or join while a game is on to see it live. In a tournament, press *Watch* on any match that is being played. Watchers see everything, even in Fog of War.
 - **Tournaments**: host one for 3 to 8 friends with a single link.
+- **Roulette Run**: up to 8 friends with four lives each, everyone against the bots. Last one standing wins.
 - **Vs bot**: four levels. Easy and Normal make mistakes on purpose; Hard and Expert do not. The bot understands every wheel rule.
 - **Pass and play**: two players on one screen.
 - **Four-player chess and 2v2 teams**: against bots, on one screen, or online in a room.
@@ -17,7 +18,7 @@ Online chess where a roulette wheel picks a chaotic twist before every game. It 
 - **Draws**: offer a draw at any time. Repeating the same position three times is an automatic draw.
 - **Rejoin**: refreshing the page or losing Wi-Fi does not lose the game. You have 60 seconds to come back to your seat.
 - **Customise**: eight themes, four piece styles and your own board colours.
-- **Achievements**: 31 to unlock, listed on the Leaderboard page.
+- **Achievements**: 33 to unlock, listed on the Leaderboard page.
 - **Saved in your browser**: name, rating, stats, achievements and board design.
 - **Elo rating**: every two-player online game is rated (everyone starts at 1200). Leaving a game early counts as a loss.
 - **Leaderboard**: everyone's rating is saved online and ranked on the Leaderboard page, with one tab for two-player games and one for four-player chess. No sign-up: each browser gets its own anonymous account.
@@ -50,9 +51,10 @@ Online chess where a roulette wheel picks a chaotic twist before every game. It 
 | Zombie Chess | Captured pieces rise three moves later and fight for the capturer |
 | Gravity | Every 4th move, all pawns slide one more square forward |
 | Body Swap | The players trade armies every 10 moves |
+| Army Builder | Both players buy their own army with 39 points, in secret |
 | Double Spin | The wheel spins twice more and both twists apply at once |
 
-Double Spin only picks pairs that work together (194 of them). Pick a preset on the home page (*Everything*, *Pure Chaos*, *Classic Variants*, *Quick Games*, *Just Chess*), or switch single events on or off under *Wheel events*, which is saved as *My mix*. The host can also change the preset in the room.
+Double Spin only picks pairs that work together (210 of them). Pick a preset on the home page (*Everything*, *Pure Chaos*, *Classic Variants*, *Quick Games*, *Just Chess*), or switch single events on or off under *Wheel events*, which is saved as *My mix*. The host can also change the preset in the room.
 
 ## Duck Chess for three
 
@@ -67,6 +69,22 @@ Online games have their own Elo rating, separate from the two-player one. Everyo
 ## 2v2 teams
 
 The four-player board, with Red and Yellow against Blue and Green. Partners sit opposite each other and cannot take each other's pieces. Capture either enemy king and your team wins. If someone resigns, their partner plays on alone. Two friends in a room play as partners against two bots; with three or four players the teams are random. Team games are not rated.
+
+## Army Builder
+
+Both players get 39 points, exactly what a normal army costs: queen 9, rook 5, bishop and knight 3, pawn 1. Pick a piece and tap a square in your two rows, or start from a ready-made army. The king and the pawn in front of him stay where they are, and pawns only go in the front row. Online you have 60 seconds, and neither player gets to see the other army until both are ready. There is no castling.
+
+## Roulette Run
+
+Open *Roulette Run* under *More ways to play*, send the link, and start when everyone is in.
+
+- Everyone starts with 4 lives. Each round the wheel picks one twist, and everyone plays a bot at the same time with the same colour and the same rules.
+- Losing, or running out of time, costs a life. A draw costs nothing.
+- The first to win a round gets a shield, which takes the next loss for you. You can hold one at a time.
+- The bots get better every two rounds. The host picks where they start and how long a round lasts (3, 5 or 10 minutes).
+- The run page shows everyone's board live. The next round starts by itself.
+- The last one standing wins. Leaving means you are out; a refresh or a lost connection gives you 60 seconds to come back.
+- Runs do not change your Elo rating.
 
 ## Tournaments
 
@@ -91,6 +109,7 @@ Press *Host a tournament*, send the link, pick a format and a clock, and start. 
 - `four.js`: four-player chess and 2v2 teams, including their bots
 - `ach.js`: achievements
 - `tourney.js`: tournament pairings, standings and the tournament page
+- `run.js`: Roulette Run rules and its page
 - `relay.js`: connection to our own game server, and checks on everything other players send
 - `shim.js`: small helper that lets Photon's library load in a browser
 - `config.js`: own server address, **Photon App ID**, region and Firebase settings

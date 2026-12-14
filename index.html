@@ -157,7 +157,17 @@ table.ranks{width:100%;border-collapse:collapse;margin-top:8px;font-variant-nume
 .tourCode{font-family:Bungee,Impact,sans-serif;font-size:26px;letter-spacing:.12em}
 .tourGrid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
 .tourNow{margin-bottom:16px}.tourNow .row:has(button:not([hidden])){margin-top:12px}
-#tourSetup{display:grid;gap:8px}#tourSetup[hidden]{display:none}#tourSetup button{margin-top:4px}
+#tourSetup,#runSetup{display:grid;gap:8px}#tourSetup[hidden],#runSetup[hidden]{display:none}#tourSetup button,#runSetup button{margin-top:4px}
+.runBoard{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;align-items:start}.runBoard:not(:empty){margin-bottom:16px}
+.rp{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px}.rp.out{opacity:.6}.rp.top{border-color:var(--acc)}.rp small{color:var(--dim);font-size:14px;min-height:21px}
+.rpTop,.runMini #miniList div{display:flex;justify-content:space-between;align-items:center;gap:10px}.rpTop b,#miniList b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rpTop span,#miniList span{flex:none;display:inline-flex;align-items:center;gap:4px}
+.rpTop b.me,#miniList b.me{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.hearts{color:#ff6b7d;font:22px/1 "Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif;font-variant-emoji:text;letter-spacing:.04em}.hearts i{font-style:normal;color:var(--line)}.shield{width:22px;height:22px}
+.rpLog{display:flex;flex-wrap:wrap;gap:4px;min-height:22px}.rpLog span{font:800 12px/22px Inter,sans-serif;min-width:24px;text-align:center;border-radius:6px;padding:0 5px;background:var(--felt2)}
+.rpLog .r-W{background:var(--acc);color:var(--accInk)}.rpLog .r-w{background:#5fd38d;color:#042}.rpLog .r-l,.rpLog .r-x{background:var(--red);color:#fff}.rpLog .r-s{background:#7fd3ff;color:#0b3a57}
+.mini{container-type:inline-size;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);border-radius:6px;overflow:hidden;border:4px solid var(--frame)}.mini .pc.w{-webkit-text-stroke-width:.6px}.mini .pc.b{-webkit-text-stroke-width:.2px}.miniBox:empty{display:none}
+.runMini #miniList{display:grid;gap:6px;margin-top:8px}#miniList .out{opacity:.5}#miniList .hearts{font-size:18px}#miniList .shield{width:18px;height:18px}
+#runHow ul{margin:8px 0 0;padding-left:20px;display:grid;gap:6px}.clk:empty{display:none}
 .bracket,.rounds{display:grid;gap:16px;margin:12px 0 18px}
 .bracket{grid-auto-flow:column;grid-auto-columns:minmax(170px,1fr);overflow-x:auto;padding-bottom:6px}
 .rounds{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
@@ -250,6 +260,14 @@ table.ranks{width:100%;border-collapse:collapse;margin-top:8px;font-variant-nume
 .chat form{display:flex;gap:8px}.chat input{flex:1}
 .quick{display:flex;gap:6px;flex-wrap:wrap}
 .quick button{min-height:34px;padding:4px 10px;font-size:13px;background:var(--felt2);color:var(--ink);border:1px solid var(--line)}
+.build:not([hidden]){display:grid;gap:12px;border-color:var(--acc)}.buildTop{display:flex;justify-content:space-between;align-items:center;gap:10px}.buildTop h3{margin:0}.buildTop .clk:empty{display:none}
+.buildLeft{font-size:17px}.buildLeft b{font:400 34px/1 Bungee,Impact,sans-serif;color:var(--acc)}
+.buildShop{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.buildShop button{background:var(--lt);color:var(--blk);padding:6px 2px;display:grid;justify-items:center;gap:2px;min-height:64px;border:3px solid transparent}
+.buildShop button[aria-pressed=true]{border-color:var(--red);box-shadow:0 0 0 2px var(--acc)}.buildShop .dear{opacity:.45}
+.buildShop .pc,.buildShop .rub{font-size:30px!important;line-height:34px}.buildShop .pc.w{-webkit-text-stroke-width:.7px}.buildShop .rub{color:var(--red);font-weight:800}.buildShop small{font-weight:800;font-size:13px;line-height:1}.buildShop button:last-child small{font-size:10px}
+[data-set=tokens] .buildShop .pc:not(.x){font-size:17px!important}.quick button[aria-pressed=true]{background:var(--acc);color:var(--accInk)}
+.build .go{min-height:54px;font-size:20px}
 
 /* review */
 .acc{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -360,7 +378,7 @@ footer a{color:var(--dim)}
           <div class="playPane" data-k="online" hidden>
             <button class="go" id="create">Create a room</button>
             <div class="row"><button class="ghost" id="quick">Quick match</button>
-            <form class="row" id="joinForm"><input id="joinCode" maxlength="5" placeholder="Code" aria-label="Room code"><button class="ghost">Join</button></form></div>
+            <form class="row" id="joinForm"><input id="joinCode" maxlength="6" placeholder="Code" aria-label="Room code"><button class="ghost">Join</button></form></div>
           </div>
           <div class="playPane" data-k="bot" hidden>
             <button class="go" id="playBot">Spin and play</button>
@@ -393,7 +411,11 @@ footer a{color:var(--dim)}
 
     <div class="card2 more">
       <h2>More ways to play</h2>
-      <div class="tabs" id="moreTabs" role="group" aria-label="More ways to play"><button type="button" data-k="team">2v2 teams</button><button type="button" data-k="four">Four players</button><button type="button" data-k="duck">Duck for 3</button><button type="button" data-k="tour">Tournament</button></div>
+      <div class="tabs" id="moreTabs" role="group" aria-label="More ways to play"><button type="button" data-k="run">Roulette Run</button><button type="button" data-k="team">2v2 teams</button><button type="button" data-k="four">Four players</button><button type="button" data-k="duck">Duck for 3</button><button type="button" data-k="tour">Tournament</button></div>
+      <div class="morePane" data-k="run" hidden>
+        <p>You and up to 7 friends get four lives each. Every round the wheel picks a twist and everyone plays a bot at the same time. Lose and you lose a life. Win first and you get a shield that saves you once. Last one standing wins.</p>
+        <div class="row"><button class="ghost" id="runNew">Start a Roulette Run</button></div>
+      </div>
       <div class="morePane" data-k="team" hidden>
         <p>Two against two on one big board. Your partner sits opposite you. Capture either enemy king to win, and keep both of yours safe.</p>
         <div class="row"><button class="ghost" id="teamBots">Play with bots</button><button class="ghost newRoom">Play with friends</button><button class="ghost" id="teamLocal">Pass and play</button></div>
@@ -512,6 +534,35 @@ footer a{color:var(--dim)}
     </div>
   </section>
 
+  <!-- ROULETTE RUN -->
+  <section class="view" id="run" hidden>
+    <div class="tourHead">
+      <div><h2>Roulette Run</h2><p class="dim" id="runInfo"></p></div>
+      <div class="row"><div class="tourCode" id="runCode" aria-label="Room code">------</div><button id="runCopy">Copy invite link</button><button class="ghost" id="runLeave">Leave</button></div>
+    </div>
+    <div class="tourGrid">
+      <div>
+        <div class="panel tourNow"><div class="buildTop"><div class="turnLine" id="runLine" aria-live="polite"></div><span class="clk" id="runTime"></span></div><div class="note" id="runSub"></div>
+          <div class="row"><button id="runBack" hidden>Back to my game</button></div></div>
+        <div class="runBoard" id="runBoard"></div>
+        <div id="runPeople"></div>
+        <div class="panel" id="runHow"><h3>How it works</h3><ul><li>Everyone starts with <b>4 lives</b>.</li><li>Each round, the wheel picks one twist and everyone plays a bot at the same time. The bots get better every two rounds.</li><li>Lose, or run out of time, and you <b>lose a life</b>. A draw costs nothing.</li><li>The <b>first to win</b> a round gets a <b>shield</b>. It saves you from your next loss. You can hold one at a time.</li><li>The last one standing wins.</li></ul></div>
+      </div>
+      <div class="side" id="runSide">
+        <div class="panel" id="runSetup" hidden>
+          <h3>Set it up</h3>
+          <label for="runLvl">Bots</label>
+          <select id="runLvl"><option value="0">Start easy, then harder</option><option value="1">Start normal, then harder</option><option value="2">Start hard, then harder</option></select>
+          <label for="runLim">Time for each round</label>
+          <select id="runLim"><option value="180">3 minutes</option><option value="300" selected>5 minutes</option><option value="600">10 minutes</option></select>
+          <label for="runDeck">Wheel</label>
+          <select id="runDeck"></select>
+          <button id="runStart">Start the run</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- SPIN -->
   <section class="view" id="spin" hidden>
     <div class="spinWrap">
@@ -540,6 +591,15 @@ footer a{color:var(--dim)}
         <div class="ptag" id="botTag"></div>
       </div>
       <div class="side" id="side">
+        <div class="panel build" id="build" hidden>
+          <div class="buildTop"><h3 id="buildTitle">Build your army</h3><span class="clk" id="buildTime"></span></div>
+          <div class="buildLeft" id="buildLeft" aria-live="polite"></div>
+          <div class="buildShop" id="buildShop" role="group" aria-label="Pieces you can buy"></div>
+          <div class="quick" id="buildSets" role="group" aria-label="Ready-made armies"></div>
+          <button class="go" id="buildGo">Ready</button>
+          <div class="note" id="buildNote" aria-live="polite"></div>
+        </div>
+        <div class="panel runMini" id="runMini" hidden><div class="buildTop"><h3 id="miniTitle">Round 1</h3><span class="clk" id="miniTime"></span></div><div id="miniList"></div></div>
         <div class="panel evMini" id="evMini"></div>
         <div class="panel">
           <div class="turnLine" id="turnLine"></div>
@@ -600,20 +660,21 @@ footer a{color:var(--dim)}
 
 <footer>Chess Roulette. Game review by <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a> (GPLv3). Online play by Photon.</footer>
 
-<script src="shim.js?v=10"></script>
+<script src="shim.js?v=11"></script>
 <script src="https://cdn.jsdelivr.net/npm/photon-realtime@4.4.0/photon-realtime-module.js" integrity="sha384-G8FzmK2h0WlsmahKkU7YcY/rvkI0+mY2el1gbx4gFeAeBI2SrZG+EziEfLnW4pRc" crossorigin="anonymous"></script>
-<script src="relay.js?v=10"></script>
-<script src="config.js?v=10"></script>
+<script src="relay.js?v=11"></script>
+<script src="config.js?v=11"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" integrity="sha384-ZaR6mWzmJtrRibZ1Vm7SoHFr8OXjyAuGAXalGDKqbxFT18oi/z+oZLIRFkpeNor1" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" integrity="sha384-I1LYojsZ5RM1cOda44Z2h42Qa6YfsQ1XkXxREnhp4ueYBR/4d1pG1K+NZM537Vsj" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" integrity="sha384-Ke0FJhH7LyRqDxZ0wt+/OXV38yfQVu7g9VPEEGjYmB4RVOY/ta04uecRhsMwT7V3" crossorigin="anonymous"></script>
-<script src="engine.js?v=10"></script>
-<script src="wheel.js?v=10"></script>
-<script src="fx.js?v=10"></script>
-<script src="look.js?v=10"></script>
-<script src="four.js?v=10"></script>
-<script src="tourney.js?v=10"></script>
-<script src="ach.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="engine.js?v=11"></script>
+<script src="wheel.js?v=11"></script>
+<script src="fx.js?v=11"></script>
+<script src="look.js?v=11"></script>
+<script src="four.js?v=11"></script>
+<script src="tourney.js?v=11"></script>
+<script src="run.js?v=11"></script>
+<script src="ach.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

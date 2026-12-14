@@ -28,6 +28,7 @@
     { id: 'gravity', name: 'Gravity', short: 'Pawns slide forward', desc: 'On every 4th move, all your pawns slide one more square forward if the square ahead is empty. A pawn that slides to the last rank becomes a queen. A pawn shielding its own king holds on.' },
     { id: 'swap', name: 'Body Swap', short: 'Trade armies', desc: 'Every 10 moves, the players trade armies: your opponent\'s position becomes yours, and yours becomes theirs. You keep your colour and your side of the screen. Whoever moved last before the swap also moves first after it.' },
   ];
+  EVENTS.push({ id: 'army', name: 'Army Builder', short: 'Buy your own army', desc: 'You both get 39 points to buy any army you like: queens cost 9, rooks 5, bishops and knights 3, pawns 1. Your king and the pawn in front of him stay put. Armies are secret until both of you are ready. No castling.' });
   EVENTS.push({ id: 'dspin', name: 'Double Spin', short: 'Two twists at once', desc: 'The wheel spins twice more and both twists apply at the same time. The twists come from the events you have switched on.' });
   const EV = Object.fromEntries(EVENTS.map(e => [e.id, e]));
 
@@ -38,7 +39,7 @@
   };
   const CLASH = {
     fog: ['onecheck', 'threecheck', 'atomic', 'blind'], onecheck: ['threecheck'], shatranj: ['shuffle', 'mystery', 'turbo'],
-    shrink: ['atomic'], mystery: ['zombie', 'vampire'], swap: ['double'],
+    army: ['shuffle', 'shatranj', 'anti', 'onecheck', 'atomic'], shrink: ['atomic'], mystery: ['zombie', 'vampire'], swap: ['double'],
   };
   const fits = (a, b) => (!ONLY[a] || ONLY[a].includes(b)) && (!ONLY[b] || ONLY[b].includes(a)) && !(CLASH[a] || []).includes(b) && !(CLASH[b] || []).includes(a);
   const PART = {}, PAIRS = [];
@@ -195,7 +196,35 @@
     return rank;
   }
 
-  function newGame(evId, seed) {
+  // Army Builder. An army is 16 letters: your back row from file a to h, then the row in front of it. "." is an empty
+  // square. The king stays on e, and the pawn in front of him keeps him safe from an attack on the very first move.
+  const COST = { p: 1, n: 3, b: 3, r: 5, q: 9 }, ARMY_MAX = 39, KING_AT = 4, GUARD_AT = 12;
+  const CLASSIC = 'rnbqkbnrpppppppp';
+  const armyCost = a => [...a].reduce((n, t) => n + (COST[t] || 0), 0);
+  const armyOk = a => typeof a === 'string' && /^[nbrq.]{4}k[nbrq.]{3}[pnbrq.]{4}p[pnbrq.]{3}$/.test(a) && armyCost(a) <= ARMY_MAX;
+  const ARMIES = [
+    ['Classic', CLASSIC],
+    ['Queens', '.nqqkq..pppppppp'],
+    ['Towers', 'rrr.krrrpppppppp'],
+    ['Knights', 'nnnnknnnnnpnpnpn'],
+    ['Bishops', 'bbbbkbbbbbpbpbpb'],
+  ];
+  // A random army that still makes some sense: a few pawns around the king first, then whatever the dice say.
+  function randomArmy(R) {
+    const a = [...'....k.......p...'], pickOf = l => l[Math.floor(R() * l.length)];
+    for (const i of [11, 13]) a[i] = 'p';
+    for (const i of [10, 14, 9, 15, 8]) if (R() < 0.6) a[i] = 'p';
+    for (let n = 0; n < 60; n++) {
+      const left = ARMY_MAX - armyCost(a.join('')), free = a.map((t, i) => (t === '.' ? i : -1)).filter(i => i >= 0), can = ['q', 'r', 'r', 'b', 'b', 'n', 'n'].filter(t => COST[t] <= left);
+      if (!left || !free.length) break;
+      const back = free.filter(i => i < 8);
+      if (can.length) a[pickOf(back.length ? back : free)] = pickOf(can);
+      else { const f = free.filter(i => i > 7); if (!f.length) break; a[pickOf(f)] = 'p'; }
+    }
+    return a.join('');
+  }
+
+  function newGame(evId, seed, army) {
     const ev = evId || 'classic';
     let back = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
     if (is(ev, 'shatranj')) back = ['r', 'n', 'a', 'f', 'k', 'a', 'n', 'r'];
@@ -207,7 +236,12 @@
       b[48 + c] = 'wp';
       b[56 + c] = 'w' + back[c];
     }
-    const castle = is(ev, 'shatranj') || is(ev, 'shuffle') ? '' : 'KQkq';
+    // "army" holds both armies, or only the ones that are known so far
+    if (is(ev, 'army') && army) for (let i = 0; i < 16; i++) for (const c of ['w', 'b']) {
+      const t = (army[c] || '................')[i];
+      b[c === 'w' ? (i < 8 ? 56 + i : 40 + i) : i] = t === '.' ? null : c + t;
+    }
+    const castle = is(ev, 'shatranj') || is(ev, 'shuffle') || is(ev, 'army') ? '' : 'KQkq';
     return {
       b, turn: 'w', castle, ep: -1, half: 0, ply: 0, sub: 0, ev, seed: seed >>> 0,
       checks: { w: 0, b: 0 }, over: null, last: null, fx: [], v: is(ev, 'vampire') ? Array(64).fill(null) : null,
@@ -621,5 +655,5 @@
   // Cheap move for the bot search: no notation, no game-over check.
   function step(s, m) { return endTurn(s, applyRaw(s, m), m); }
 
-  G.CR = { is, slots, pickEvent, PAIRS, step, judge, EVENTS, EV, newGame, legalMoves, play, inCheck, findKing, fen, sfValid, sqName, rowOf, colOf, opp, rng, pseudo, royal, attacksFrom, duckSquares, shrinkInfo, graveIn, countdown };
+  G.CR = { COST, ARMY_MAX, KING_AT, GUARD_AT, ARMIES, armyCost, armyOk, randomArmy, is, slots, pickEvent, PAIRS, step, judge, EVENTS, EV, newGame, legalMoves, play, inCheck, findKing, fen, sfValid, sqName, rowOf, colOf, opp, rng, pseudo, royal, attacksFrom, duckSquares, shrinkInfo, graveIn, countdown };
 })(typeof window !== 'undefined' ? window : self);

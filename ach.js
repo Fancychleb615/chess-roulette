@@ -26,12 +26,14 @@
     ['nuke', '☢️', 'Demolition Expert', 'Win by blowing up the enemy king'],
     ['void', '🕳️', 'Mind the Gap', 'Win because the enemy king fell off the board'],
     ['generous', '🎁', 'Too Generous', 'Win Giveaway'],
+    ['army', '🪖', 'General', 'Win with an army you built yourself'],
     ['dspin', '🎰', 'Two for One', 'Win a Double Spin game'],
     ['duck', '🦆', 'Quack', 'Win as the Duck'],
     ['ten', '🎡', 'Jack of All Twists', 'Win with 10 different twists'],
     ['four', '🍀', 'Four-Way Winner', 'Win a four-player game'],
     ['team', '🤝', 'Dream Team', 'Win a 2v2 game'],
     ['tour', '🏆', 'Champion', 'Win a tournament'],
+    ['run', '❤️', 'Survivor', 'Win a Roulette Run against friends'],
     ['sharp', '🎯', 'Sharp Shooter', 'Score 90% or more in a Stockfish review'],
     ['watch', '🍿', 'Popcorn', 'Watch a game until the end'],
     ['fifty', '🎲', 'Regular', 'Play 50 games'],
@@ -124,6 +126,7 @@
           if (why === 'King blown up') give('nuke');
           if (why === 'The king fell into the void') give('void');
           if (G.mode === 'bot' && !quit) give(G.level);
+          if (is('army') && !quit) give('army');
           if (hist.slice(-6).some(s => s.swapped)) give('swap');
           if (!is('anti')) {
             const army = (s, c) => s.b.reduce((t, p) => t + (p && p[0] === c ? VAL[p[1]] : 0), 0);
