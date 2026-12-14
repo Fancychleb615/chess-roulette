@@ -1,5 +1,7 @@
 # Chess Roulette
 
+## ▶ [Play it here: fancychleb615.github.io/chess-roulette](https://fancychleb615.github.io/chess-roulette/)
+
 Online chess where a roulette wheel picks a chaotic twist before every game. It runs entirely in the browser: no download, no account. Share a room link with a friend and play.
 
 ## How to play
