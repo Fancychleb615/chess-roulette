@@ -1,0 +1,53 @@
+rules_version = '2';
+
+// Chess Roulette leaderboard rules.
+// Paste these into Firebase console > Firestore Database > Rules, then press Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // players = two-player rating, players4 = four-player chess rating
+    match /{board}/{uid} {
+      function isBoard() {
+        return board in ['players', 'players4'];
+      }
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function goodName() {
+        return request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 16;
+      }
+      function goodStats() {
+        let d = request.resource.data;
+        return d.r is int && d.n is int && d.w is int && d.l is int && d.d is int
+          && d.r >= 100 && d.r <= 4000
+          && d.w + d.l + d.d == d.n;
+      }
+
+      // Anyone can read the leaderboard.
+      allow read: if isBoard();
+
+      // A new player always starts at 1200 with no games.
+      allow create: if isBoard() && isOwner() && goodName() && goodStats()
+        && request.resource.data.r == 1200 && request.resource.data.n == 0
+        && request.resource.data.t == request.time;
+
+      // Changing only your name is fine.
+      allow update: if isBoard() && isOwner() && goodName()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']);
+
+      // A game result: exactly one more game, the rating moves by at most 50,
+      // and at most one result every 15 seconds.
+      allow update: if isBoard() && isOwner() && goodName() && goodStats()
+        && request.resource.data.n == resource.data.n + 1
+        && request.resource.data.w >= resource.data.w
+        && request.resource.data.l >= resource.data.l
+        && request.resource.data.d >= resource.data.d
+        && math.abs(request.resource.data.r - resource.data.r) <= 50
+        && request.resource.data.t == request.time
+        && request.time > resource.data.t + duration.value(15, 's');
+
+      allow delete: if false;
+    }
+  }
+}
