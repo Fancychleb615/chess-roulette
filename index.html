@@ -446,13 +446,14 @@ button.link{text-decoration-color:var(--brass)}
 .hero h1 .circ svg{position:absolute;left:-14%;top:-12%;width:128%;height:132%;overflow:visible;pointer-events:none}
 .hero h1 .circ path{stroke-dasharray:900;stroke-dashoffset:900;animation:ink 1s .4s ease-out forwards}
 @keyframes ink{to{stroke-dashoffset:0}}
-.hero>div>p:not(.status){font-size:18px;color:#d3d9d1;max-width:27em;margin:26px 0 30px}
+.hero>div:first-child>p:not(.status){font-size:18px;color:#d3d9d1;max-width:27em;margin:26px 0 30px}
 .heroSide{position:relative;text-align:left}
 .heroNote{position:absolute;left:-4%;top:-2%;font-size:23px;transform:rotate(-7deg);z-index:2;pointer-events:none}
 .heroNote svg{position:absolute;left:100%;top:12px;width:84px;height:48px;overflow:visible}
-.heroSide>p{font-size:15px;color:var(--dim);text-align:center}.heroSide b{color:var(--ink)}
+.heroSide>p{font-size:15px;color:var(--dim);text-align:center}
+@media(min-width:901px){.heroSide>p{max-width:62%;margin-left:0;text-align:left;min-height:120px}}.heroSide b{color:var(--ink)}
 .example{position:absolute;right:-13%;top:50%;width:40%;padding:8px;background:#3a2617;box-shadow:6px 6px 0 #000;transform:rotate(2.5deg);z-index:2}
-.example .board{border-radius:0;pointer-events:none}.example .boardBox{aspect-ratio:1;container-type:inline-size}
+.example .board{border-radius:0;pointer-events:none}.example .pc.w{-webkit-text-stroke-width:.5px}.example .pc.b{-webkit-text-stroke-width:.2px}.example .pc .anc{font-size:9px;padding:1px 3px;right:-3px}.example .boardBox{aspect-ratio:1;container-type:inline-size}
 .example p{margin:7px 2px 1px;font-size:12.5px;line-height:1.35;color:#e8d9bd;min-height:0;text-align:left}
 .example p b{display:block;font:900 15px/1.2 Fraunces,Georgia,serif;color:#fff}
 .example .hand{position:absolute;left:4px;bottom:-34px;font-size:20px;white-space:nowrap}
@@ -544,7 +545,7 @@ footer{padding-top:18px}
       </div>
       <div class="heroSide">
         <div class="heroNote hand" aria-hidden="true">click it, it spins<svg viewBox="0 0 84 48"><path d="M2 12 C 30 2, 62 10, 76 40" fill="none" stroke="#e8d27a" stroke-width="2.5" stroke-linecap="round"/><path d="M64 34 L77 42 L80 27" fill="none" stroke="#e8d27a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-        <div class="example" aria-hidden="true"><div class="boardBox"><div class="board" id="exBoard"></div></div><p><b>Zombie Chess</b>that knight on f6 died 3 moves ago. it's back. it's on their side now.</p><div class="hand">&uarr; what you might get</div></div>
+        <div class="example" aria-hidden="true"><div class="boardBox"><div class="board" id="exBoard"></div></div><p id="exText"></p><div class="hand">&uarr; what you might get</div></div>
         <button class="heroWheel" id="heroWheel" aria-label="Give the wheel a practice spin"></button>
         <p id="heroCap" aria-live="polite">Tap the wheel for a practice spin.</p>
       </div>
@@ -831,6 +832,6 @@ footer{padding-top:18px}
 <script src="tourney.js?v=11"></script>
 <script src="run.js?v=11"></script>
 <script src="ach.js?v=11"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

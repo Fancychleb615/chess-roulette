@@ -354,6 +354,7 @@ $('heroWheel').addEventListener('click', () => {
     if ($('home').hidden) return;
     snd.play('ding');
     $('heroCap').innerHTML = `<b>${esc(E.EV[id].name)}</b> ${esc(E.EV[id].desc)}`;
+    drawExample(id);
   });
 });
 WH.toy($('logoWheel'));
@@ -2065,15 +2066,64 @@ $('lookHome').addEventListener('click', closePage);
 lb.init('two', true);
 lb.init('four', false);
 
-/* ---------- the little example board on the home page (Zombie Chess, mid-game) ---------- */
-function drawExample() {
-  const P = ['br', '', 'bb', 'bq', 'bk', '', '', 'br', 'bp', 'bp', '', '', '', 'bp', 'bp', 'bp', '', '', 'bn', 'bp', '', 'bn', '', '', '', '', '', '', 'bp', '', '', '',
-    '', '', 'wb', '', 'wp', '', '', '', '', '', '', '', '', 'wq', '', '', 'wp', 'wp', 'wp', 'wp', '', 'wp', 'wp', 'wp', 'wr', 'wn', 'wb', '', 'wk', '', '', 'wr'];
-  $('exBoard').innerHTML = P.map((p, i) => `<div class="sq${((i >> 3) + i) % 2 ? ' d' : ''}${i === 21 ? ' last' : ''}">${
-    i === 35 ? `<span class="grave b"><i>${glyph('p')}</i><b>2</b></span>` : ''}${p ? `<span class="pc ${p[0]}">${window.CRLook.glyph(p[0], p[1])}</span>` : ''}</div>`).join('');
+/* ---------- the little example board on the home page: one picture per event, shown after a practice spin ----------
+   Board rows run from rank 8 down to rank 1. Capitals are white, small letters black. F/A are the old ferz and alfil,
+   D is the duck, * is an explosion. Marks put effects on squares: last, hill, fog, gone, crack, chk, sel, mv, cap,
+   portal, grave (a black pawn rising in 2) and vamp (this piece stole a rook's moves). */
+const EXAMPLES = {
+  classic: ['rnbqkbnr pppp.ppp ........ ....p... ....P... .....N.. PPPP.PPP RNBQKB.R', { last: 'g1 f3' }, 'nothing weird happens. enjoy it, it won\'t last.'],
+  onecheck: ['rnbqkbnr ppp..ppp ...p.... .B..p... ....P... ........ PPPP.PPP RNBQK.NR', { last: 'f1 b5', chk: 'e8' }, 'Bb5+. that\'s it, game over. one check wins.'],
+  shatranj: ['rnafkanr pppp.ppp ....p... ........ ........ ....A... PPPPPPPP RN.FKANR', { last: 'c1 e3' }, 'the queen is a ferz now (1 step). bishops hop exactly 2. it\'s slow. very slow.'],
+  kaboom: ['rnbqkbn* pppp.ppp ........ ....P... ........ ........ PPP.PPPP *NBQKBNR', { last: 'd4 e5' }, 'white took a pawn. a rook on each side just exploded. why? the wheel said so.'],
+  atomic: ['rnbq***r ppppp*pp ........ ....p... ....P... ........ PPPP.PPP RNBQKB.R', { last: 'f7' }, 'knight takes f7. boom. the black king was standing next to it. white wins.'],
+  threecheck: ['rnbqkbnr ppppp.pp .....p.. .......Q ....P... ........ PPPP.PPP RNB.KBNR', { last: 'd1 h5', chk: 'e8' }, 'check number one. two more and white wins.'],
+  koth: ['....k... ..r..... ........ ........ ....K... ........ ........ ........', { last: 'e3', hill: 'd4 e4 d5 e5' }, 'the white king walked into the middle. that\'s a win. no checkmate needed.'],
+  double: ['rnbqkbnr pppppppp ........ ........ ....P... .....N.. PPPP.PPP RNBQKB.R', { last: 'e2 e4 g1 f3' }, 'e4 AND Nf3, in one turn. good luck keeping up.'],
+  shuffle: ['brnkqnrb pppppppp ........ ........ ........ ........ PPPPPPPP BRNKQNRB', {}, 'the back row got shuffled. your bishop lives in the corner now.'],
+  fog: ['........ ........ ........ ........ ...NP... ..N..... PPP..PPP R.BQKB.R', { fog: 'a8 b8 c8 d8 e8 f8 g8 h8 a7 b7 c7 d7 e7 f7 g7 h7 a6 b6 c6 d6 g6 h6 a5 h5' }, 'you only see where your pieces can go. where is their queen? no idea.'],
+  anti: ['rnbqkbnr ppp.pppp ........ ...p.... ....P... ........ PPPP.PPP RNBQKBNR', { sel: 'e4', cap: 'd5' }, 'you HAVE to take. losing all your pieces is the goal.'],
+  mighty: ['....k... ........ ........ ........ ........ ........ ........ ....K...', { sel: 'e1', mv: 'd1 d2 e2 f2 f1 c2 d3 f3 g2' }, 'your king jumps like a knight too. try catching that.'],
+  mystery: ['rnbqkb.r pppp..pp ....N... ........ ........ ........ PPPP.PPP RNBQKBNR', { last: 'e5 e6' }, 'pawn reached the 6th rank and became... a knight. thanks, wheel.'],
+  turbo: ['rnbqkbnr pppp.ppp ....P... ........ ........ ........ PPPP.PPP RNBQKBNR', { last: 'e4 e6' }, 'pawns can move two squares from anywhere. e4 to e6? sure.'],
+  duck: ['rnbqkbnr pppp.ppp ........ ...Dp... ....P... .....N.. PPPP.PPP RNBQKB.R', { last: 'd5' }, 'after every move you drop the duck. nothing gets past the duck.'],
+  relay: ['....k... ........ ........ ........ ........ ..N..... ........ ...RK...', { sel: 'd1', mv: 'b2 e3 f2' }, 'this rook is guarded by a knight, so it can hop like one too.'],
+  shrink: ['........ ...pk... ..p..p.. ........ ...P.... ..N..P.. ...BK... ........', { gone: 'a8 b8 c8 d8 e8 f8 g8 h8 a1 b1 c1 d1 e1 f1 g1 h1', crack: 'a7 a6 a5 a4 a3 a2 h7 h6 h5 h4 h3 h2' }, 'the edges fell off. the sides go next. don\'t stand there.'],
+  vampire: ['rnbqkbn. pppppp.. ........ ......P. ........ ........ PPPPPP.P RNBQKBNR', { last: 'g5', vamp: 'g5' }, 'this pawn ate a rook. now it moves like a rook too.'],
+  blind: ['........ ........ ....p... ...p.... ....P... .....N.. PPPP.PPP RNBQKB.R', { fog: 'a8 b8 c8 d8 e8 f8 g8 h8 a7 b7 c7 d7 e7 f7 g7 h7' }, 'their back two rows are hidden. you\'re playing half blind.'],
+  portal: ['rnbqkb.r pppppppp ........ ........ ..n..... ........ PPPPPPPP RNBQKBNR', { portal: 'c4 f5', last: 'g8 f5' }, 'land on one portal and you pop out of the other one.'],
+  zombie: ['r.bqk..r pp...ppp ..np.n.. ....p... ..B.P... .....Q.. PPPP.PPP RNB.K..R', { last: 'f6', grave: 'd4' }, 'that knight on f6 died 3 moves ago. it\'s back. it\'s on their side now.'],
+  gravity: ['rnbqkbnr pppppppp ........ ........ ..PPP... PP...PPP ........ RNBQKBNR', { last: 'c4 d4 e4 a3 b3 f3 g3 h3' }, 'every 4th move your pawns slide forward a square. like it or not.'],
+  swap: ['RNBQKB.R PPPP.PPP .....N.. ....P... ....p... ........ pppp.ppp rnbqkbnr', {}, 'every 10 moves you swap armies. your great position? theirs now.'],
+  army: ['nnnnknnn pppppppp ........ ........ ........ ........ PPP.PPPP Q.Q.KQRR', {}, '39 points to spend however you like. yes, three queens is allowed.'],
+  dspin: ['rnbqkbnr pppp.ppp ........ ...Dp... ....P... .....N.. PPPP.PPP RNBQKB.R', { fog: 'a8 b8 c8 d8 e8 f8 g8 h8 a7 b7 c7 d7 e7 f7 g7 h7 a6 b6 g6 h6' }, 'two twists at once. here: Duck Chess in the fog. have fun.'],
+};
+function drawExample(id) {
+  const ex = EXAMPLES[id] ? id : 'zombie', [rows, marks, line] = EXAMPLES[ex];
+  const cells = rows.split(' ').join(''), at = {};
+  for (const k in marks) for (const n of marks[k].split(' ')) (at['abcdefgh'.indexOf(n[0]) + (8 - n[1]) * 8] ||= []).push(k);
+  const fog = at => at.includes('fog');
+  $('exBoard').innerHTML = [...cells].map((c, i) => {
+    const m = at[i] || [], cls = ['sq'];
+    if (((i >> 3) + i) % 2) cls.push('d');
+    for (const k of ['last', 'hill', 'fog', 'gone', 'chk', 'sel']) if (m.includes(k)) cls.push(k);
+    if (m.includes('crack')) cls.push('crack', 'c' + i % 4, 'soon');
+    if (m.includes('mv') || m.includes('cap')) cls.push('tgt', m.includes('cap') ? 'cap' : 'mv');
+    let inner = m.includes('portal') ? window.CRFx.portal(i > 32) : '';
+    if (m.includes('grave')) inner += `<span class="grave b"><i>${glyph('p')}</i><b>2</b></span>`;
+    if (c === '*') inner += '<span class="pc x">💥</span>';
+    else if (c === 'D' || c === 'd') inner += `<span class="pc x">${glyph('d')}</span>`;
+    else if (c !== '.' && !(fog(m) && c === c.toLowerCase())) {
+      const side = c === c.toUpperCase() ? 'w' : 'b', t = c.toLowerCase();
+      const badge = m.includes('vamp') ? `<span class="anc vamp">${glyph('r')}</span>` : t === 'f' ? '<span class="anc">F</span>' : t === 'a' ? '<span class="anc">A</span>' : '';
+      inner += `<span class="pc ${side}">${window.CRLook.glyph(side, t)}${badge}</span>`;
+    }
+    return `<div class="${cls.join(' ')}">${inner}</div>`;
+  }).join('');
+  $('exText').innerHTML = `<b>${esc(E.EV[ex] ? E.EV[ex].name : 'Zombie Chess')}</b>${esc(line)}`;
+  $('exBoard').dataset.ev = ex;
 }
-drawExample();
-$('pieceSet').addEventListener('change', () => setTimeout(drawExample));
+drawExample('zombie');
+$('pieceSet').addEventListener('change', () => setTimeout(() => drawExample($('exBoard').dataset.ev)));
 
 /* ---------- resume after refresh ---------- */
 const rj = ss.get('cr.rj');
