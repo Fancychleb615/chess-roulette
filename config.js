@@ -4,7 +4,7 @@
 window.CR_CONFIG = {
   // Our own game server, like 'wss://name.example.com/play'. Empty = use Photon only.
   // If it does not answer, the game uses Photon by itself.
-  server: '',
+  server: 'wss://chess.tail77ec52.ts.net/play',
   photonAppId: '0057c578-1521-4a1f-a3fb-efdfe3fc5fdd',
   region: 'eu',
   appVersion: '1.0',
