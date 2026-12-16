@@ -2065,6 +2065,16 @@ $('lookHome').addEventListener('click', closePage);
 lb.init('two', true);
 lb.init('four', false);
 
+/* ---------- the little example board on the home page (Zombie Chess, mid-game) ---------- */
+function drawExample() {
+  const P = ['br', '', 'bb', 'bq', 'bk', '', '', 'br', 'bp', 'bp', '', '', '', 'bp', 'bp', 'bp', '', '', 'bn', 'bp', '', 'bn', '', '', '', '', '', '', 'bp', '', '', '',
+    '', '', 'wb', '', 'wp', '', '', '', '', '', '', '', '', 'wq', '', '', 'wp', 'wp', 'wp', 'wp', '', 'wp', 'wp', 'wp', 'wr', 'wn', 'wb', '', 'wk', '', '', 'wr'];
+  $('exBoard').innerHTML = P.map((p, i) => `<div class="sq${((i >> 3) + i) % 2 ? ' d' : ''}${i === 21 ? ' last' : ''}">${
+    i === 35 ? `<span class="grave b"><i>${glyph('p')}</i><b>2</b></span>` : ''}${p ? `<span class="pc ${p[0]}">${window.CRLook.glyph(p[0], p[1])}</span>` : ''}</div>`).join('');
+}
+drawExample();
+$('pieceSet').addEventListener('change', () => setTimeout(drawExample));
+
 /* ---------- resume after refresh ---------- */
 const rj = ss.get('cr.rj');
 if (rj && rj.room) { $('netStatus').textContent = 'Reconnecting to your game...'; net.rejoin(rj.room, rj.quick); }

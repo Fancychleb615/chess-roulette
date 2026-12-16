@@ -46,17 +46,17 @@
     let out = '', studs = '';
     ids.forEach((id, i) => {
       const a0 = i * seg, a1 = a0 + seg, mid = a0 + seg / 2;
-      const fill = n % 2 && i === n - 1 ? '#0f7a4e' : i % 2 ? '#141414' : '#c8102e';
+      const fill = n % 2 && i === n - 1 ? '#24573f' : i % 2 ? '#161412' : '#a8262b';
       const name = SHORT[id] || E.EV[id].name, fs = Math.min(big ? 15 : 11.5, room / (name.length * 0.6));
       out += `<g class="slice" data-i="${i}" style="color:#fff">` +
-        (n === 1 ? `<circle cx="200" cy="200" r="${DISC}" fill="#c8102e"/>` : `<path d="M200 200L${at(a0, DISC).join(' ')}A${DISC} ${DISC} 0 ${seg > 180 ? 1 : 0} 1 ${at(a1, DISC).join(' ')}Z" fill="${fill}" stroke="#e9c46a" stroke-width="1.5"/>`) +
+        (n === 1 ? `<circle cx="200" cy="200" r="${DISC}" fill="#a8262b"/>` : `<path d="M200 200L${at(a0, DISC).join(' ')}A${DISC} ${DISC} 0 ${seg > 180 ? 1 : 0} 1 ${at(a1, DISC).join(' ')}Z" fill="${fill}" stroke="#ece3cf" stroke-opacity=".45" stroke-width="1.2"/>`) +
         `<g transform="rotate(${mid.toFixed(2)} 200 200) translate(${200 - size / 2} ${200 - ir - size / 2}) scale(${size / 24})">${path(id, 2.2)}</g>` +
-        `<text transform="translate(200 200) rotate(${(mid - 90).toFixed(2)}) translate(${tr} 0)" text-anchor="end" dominant-baseline="central" fill="currentColor" font-family="Inter,sans-serif" font-weight="800" font-size="${fs.toFixed(1)}">${W.CRX ? W.CRX.esc(name) : name}</text></g>`;
+        `<text transform="translate(200 200) rotate(${(mid - 90).toFixed(2)}) translate(${tr} 0)" text-anchor="end" dominant-baseline="central" fill="currentColor" font-family="Fraunces,Georgia,serif" font-weight="600" font-size="${fs.toFixed(1)}">${W.CRX ? W.CRX.esc(name) : name}</text></g>`;
     });
-    for (let i = 0; i < 24; i++) { const [x, y] = at(i * 15, 194.5); studs += `<circle cx="${x}" cy="${y}" r="2.6" fill="#ffd23f"/>`; }
+    for (let i = 0; i < 24; i++) { const [x, y] = at(i * 15, 194.5); studs += `<circle cx="${x}" cy="${y}" r="2.2" fill="#b8955a"/>`; }
     // The disc is a layer of its own (a span around its svg), so the browser can turn it without redrawing it.
-    return `<span class="hole"><span class="disc"><svg viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="200" r="200" fill="#5b3a22"/><circle cx="200" cy="200" r="${DISC}" fill="#0a0a0a"/>${out}${studs}<circle cx="200" cy="200" r="40" fill="#5b3a22" stroke="#e9c46a" stroke-width="3"/><circle cx="200" cy="200" r="16" fill="#ffd23f"/></svg></span></span>` +
-      `<svg class="top" viewBox="0 0 400 400" aria-hidden="true"><g class="flap"><path d="M200 31L187 3a14 14 0 1 1 26 0z" fill="#ffd23f" stroke="#141414" stroke-width="2.2"/><circle cx="200" cy="-2" r="4.300" fill="#141414"/></g></svg>`;
+    return `<span class="hole"><span class="disc"><svg viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="200" r="200" fill="#2a1d12"/><circle cx="200" cy="200" r="${DISC}" fill="#0a0a0a"/>${out}${studs}<circle cx="200" cy="200" r="40" fill="#0f0d0b" stroke="#b8955a" stroke-width="3"/><circle cx="200" cy="200" r="22" fill="#ece3cf" stroke="#b8955a" stroke-width="2"/><text x="200" y="202" text-anchor="middle" dominant-baseline="central" font-size="28" fill="#1c1813" font-family="Segoe UI Symbol,Noto Sans Symbols 2,DejaVu Sans,serif">&#9822;&#xFE0E;</text></svg></span></span>` +
+      `<svg class="top" viewBox="0 0 400 400" aria-hidden="true"><g class="flap"><path d="M200 31L187 3a14 14 0 1 1 26 0z" fill="#b8955a" stroke="#000" stroke-width="2.2"/><circle cx="200" cy="-2" r="4.300" fill="#141414"/></g></svg>`;
   }
 
   // Puts the wheel for this deck in el, unless it is already there.
@@ -118,7 +118,7 @@
     const r = el.getBoundingClientRect(), c = document.createElement('canvas'), g = c.getContext('2d'), d = Math.min(2, devicePixelRatio || 1);
     c.className = 'confetti'; c.width = innerWidth * d; c.height = innerHeight * d; g.scale(d, d);
     document.body.appendChild(c);
-    const COL = ['#ffd23f', '#c8102e', '#f4f1e8', '#1aa56c', '#141414'], x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
+    const COL = ['#b8955a', '#a8262b', '#ece3cf', '#e8d27a', '#161412'], x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
     const bits = Array.from({ length: 130 }, (_, i) => { const a = Math.random() * Math.PI * 2, v = 260 + Math.random() * 620; return { x: x0, y: y0, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 280, w: 6 + Math.random() * 7, h: 4 + Math.random() * 5, a: Math.random() * 6, s: (Math.random() - 0.5) * 14, c: COL[i % COL.length] }; });
     const t0 = performance.now(), LIFE = 2600;
     let last = t0;
