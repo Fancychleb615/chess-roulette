@@ -135,6 +135,36 @@ table.ranks{width:100%;border-collapse:collapse;margin-top:8px;font-variant-nume
 .ranks tbody tr:nth-child(-n+3) td:first-child{color:var(--acc);font-family:Bungee,Impact,sans-serif}
 .ranks tr.me td:first-child{color:var(--accInk)!important}
 @media(max-width:600px){.ranks th:nth-child(5),.ranks td:nth-child(5){display:none}}
+.lbMe{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 6px;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,rgba(255,210,63,.18),rgba(255,210,63,.05));border:2px solid rgba(255,210,63,.55)}
+.lbMe small{display:block;color:var(--dim);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.lbMe b{display:block;font:400 clamp(20px,4vw,28px)/1.15 Bungee,Impact,sans-serif;color:var(--acc);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lbMe b span{font-size:.55em;color:var(--dim)}
+.lbPodium{list-style:none;margin:22px 0 8px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+.lbStep{--m:#ffd23f;position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:30px 8px 14px;border-radius:18px 18px 10px 10px;background:linear-gradient(180deg,color-mix(in srgb,var(--m) 22%,transparent),var(--felt2) 85%);border:2px solid color-mix(in srgb,var(--m) 60%,transparent);border-bottom-width:6px}
+.lbStep.s1{min-height:220px;padding-top:36px}.lbStep.s2{--m:#d6dde2;min-height:190px}.lbStep.s3{--m:#d98c4a;min-height:172px}
+.lbStep .lbAv{width:58px;height:58px;font-size:24px;box-shadow:0 0 0 3px var(--m)}.lbStep.s1 .lbAv{width:70px;height:70px;font-size:30px}
+.lbMedal{position:absolute;top:-16px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--m);color:#1d1600;font:400 16px Bungee,Impact,sans-serif;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.lbStep.s1::before{content:'';position:absolute;top:-38px;width:30px;height:20px;background:var(--m);clip-path:polygon(0 100%,0 25%,25% 60%,50% 0,75% 60%,100% 25%,100% 100%)}
+.lbStep .lbName{font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbStep .lbRate{font:400 22px/1.1 Bungee,Impact,sans-serif;color:var(--m)}.lbStep.s1 .lbRate{font-size:28px}
+.lbStep small{color:var(--dim);font-size:12px}
+.lbList{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.lbRow{display:grid;grid-template-columns:34px 40px minmax(0,1fr) 150px 64px;align-items:center;gap:12px;padding:8px 14px 8px 10px;border-radius:14px;background:rgba(0,0,0,.16);border:2px solid transparent;transition:background .15s}
+.lbRow:hover{background:rgba(0,0,0,.28)}
+.lbPos{text-align:center;color:var(--dim);font-weight:800;font-variant-numeric:tabular-nums}
+.lbAv{--h:140;flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:hsl(var(--h) 45% 38%);color:#fff;font-weight:800;font-size:17px}
+.lbWho{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;min-width:0}
+.lbWho .lbName{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.lbWho small{flex-basis:100%;color:var(--dim);font-size:12.5px}
+.lbYou{font-style:normal;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;background:var(--acc);color:var(--accInk);border-radius:6px;padding:1px 6px}
+.lbForm{display:grid;gap:3px}
+.lbBar{display:flex;height:8px;border-radius:9px;overflow:hidden;background:rgba(255,255,255,.08)}
+.lbBar i:nth-child(1){background:#4cc38a}.lbBar i:nth-child(2){background:#8aa39a}.lbBar i:nth-child(3){background:#e5534b}
+.lbWld{color:var(--dim);font-size:11.5px;font-variant-numeric:tabular-nums}
+.lbRow .lbRate{text-align:right;font:400 20px Bungee,Impact,sans-serif;font-variant-numeric:tabular-nums}
+.lbRow.lbMine{background:rgba(255,210,63,.13);border-color:var(--acc)}.lbRow.lbMine .lbPos,.lbRow.lbMine .lbRate{color:var(--acc)}
+.lbStep.lbMine{outline:3px solid var(--acc);outline-offset:3px}
+@media(max-width:600px){.ranksBox{padding:18px 14px}.lbRow{grid-template-columns:26px 34px minmax(0,1fr) 54px;gap:9px;padding:8px 10px 8px 6px}.lbForm{display:none}.lbAv{width:34px;height:34px;font-size:15px}.lbRow .lbRate{font-size:17px}.lbStep{padding-left:4px;padding-right:4px}.lbStep .lbAv{width:46px;height:46px;font-size:20px}.lbStep.s1 .lbAv{width:56px;height:56px}.lbStep.s1{min-height:196px}.lbStep.s2{min-height:170px}.lbStep.s3{min-height:156px}.lbStep .lbRate{font-size:18px}.lbStep.s1 .lbRate{font-size:22px}.lbStep small{font-size:11px;line-height:1.3}.lbStep .lbName{font-size:13px}.lbMe{padding:12px}}
 .mode.wide{grid-column:1/-1}
 .more .tabs{margin:14px 0;flex-wrap:wrap}.morePane:not([hidden]){display:grid;gap:14px}.morePane p{margin:0;color:var(--dim);max-width:44em}
 .more .tabs button,.wheelSet .tabs button{min-height:36px;padding:4px 14px;font-size:14px}
@@ -675,6 +705,6 @@ footer a{color:var(--dim)}
 <script src="tourney.js?v=11"></script>
 <script src="run.js?v=11"></script>
 <script src="ach.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

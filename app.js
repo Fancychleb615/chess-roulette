@@ -2033,10 +2033,25 @@ async function showRanks() {
   if (!rows.length) { box.innerHTML = '<p class="dim">Nobody is ranked yet. Win a rated online game to be first!</p>'; return; }
   const me = lb.me();
   const mine = rows.findIndex(r => r.id === me);
-  box.innerHTML = (mine >= 0 ? `<p class="eloChip">You are #${mine + 1} of ${rows.length}</p>` : '<p class="dim">Play a rated online game to get on the board.</p>') +
-    `<table class="ranks"><thead><tr><th>#</th><th>Player</th><th>Rating</th><th>Games</th><th>${b === 'four' ? 'Beat everyone' : 'W / L / D'}</th></tr></thead><tbody>${
-      rows.map((r, i) => `<tr${r.id === me ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(String(r.name || 'Player').slice(0, 16))}</td><td><b>${Number(r.r) || 0}</b></td><td>${Number(r.n) || 0}</td><td>${b === 'four' ? Number(r.w) || 0 : `${Number(r.w) || 0} / ${Number(r.l) || 0} / ${Number(r.d) || 0}`}</td></tr>`).join('')
-    }</tbody></table>`;
+  const P = rows.map((r, i) => {
+    const name = String(r.name || 'Player').slice(0, 16), n = Number(r.n) || 0, w = Number(r.w) || 0, l = Number(r.l) || 0, d = Number(r.d) || 0;
+    let h = 0; for (const ch of name) h = (h * 31 + ch.codePointAt(0)) % 360;
+    return { i, you: r.id === me, name, r: Number(r.r) || 0, n, w, l, d, hue: h, pct: n ? Math.round(w / n * 100) : 0 };
+  });
+  const four = b === 'four';
+  const face = p => `<span class="lbAv" style="--h:${p.hue}" aria-hidden="true">${esc([...p.name.trim()][0] || '?').toUpperCase()}</span>`;
+  const you = p => p.you ? '<em class="lbYou">You</em>' : '';
+  const line = p => four ? `${p.n} game${p.n === 1 ? '' : 's'} · ${p.w} beat everyone` : `${p.n} game${p.n === 1 ? '' : 's'} · ${p.pct}% wins`;
+  const bar = p => four || !p.n ? '' : `<span class="lbBar" role="img" aria-label="${p.w} wins, ${p.l} losses, ${p.d} draws"><i style="flex:${p.w}"></i><i style="flex:${p.d}"></i><i style="flex:${p.l}"></i></span><small class="lbWld">${p.w}W ${p.l}L ${p.d}D</small>`;
+  const podium = P.length >= 3 ? `<ol class="lbPodium">${[P[1], P[0], P[2]].map(p => `<li class="lbStep s${p.i + 1}${p.you ? ' lbMine' : ''}"><span class="lbMedal">${p.i + 1}</span>${face(p)}<b class="lbName">${esc(p.name)}</b>${you(p)}<span class="lbRate">${p.r}</span><small>${line(p)}</small></li>`).join('')}</ol>` : '';
+  const rest = P.slice(P.length >= 3 ? 3 : 0);
+  const mineP = P[mine];
+  box.innerHTML = (mineP
+    ? `<div class="lbMe"><div><small>Your rank</small><b>#${mine + 1}<span> of ${P.length}</span></b></div><div><small>Rating</small><b>${mineP.r}</b></div><div><small>${four ? 'Beat everyone' : 'Record'}</small><b>${four ? mineP.w : `${mineP.w}<span>W</span> ${mineP.l}<span>L</span> ${mineP.d}<span>D</span>`}</b></div></div>`
+    : '<p class="dim">Play a rated online game to get on the board.</p>') + podium +
+    (rest.length ? `<ol class="lbList" start="${rest[0].i + 1}">${rest.map(p => `<li class="lbRow${p.you ? ' lbMine' : ''}"><span class="lbPos">${p.i + 1}</span>${face(p)}<span class="lbWho"><b class="lbName">${esc(p.name)}</b>${you(p)}<small>${line(p)}</small></span><span class="lbForm">${bar(p)}</span><span class="lbRate">${p.r}</span></li>`).join('')}</ol>` : '');
+  const mineEl = box.querySelector('.lbRow.lbMine');
+  if (mineEl && mine > 8) setTimeout(() => mineEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 150);
 }
 $('ranksBtn').addEventListener('click', showRanks);
 $('ranksBtn2').addEventListener('click', showRanks);
