@@ -1,6 +1,8 @@
 # Chess Roulette
 
-## ▶ [Play it here: fancychleb615.github.io/chess-roulette](https://fancychleb615.github.io/chess-roulette/)
+## ▶ [Play it here: chess-roulette-game.netlify.app](https://chess-roulette-game.netlify.app/)
+
+Also on GitHub Pages: [fancychleb615.github.io/chess-roulette](https://fancychleb615.github.io/chess-roulette/). Both sites share the same rooms and leaderboard.
 
 Online chess where a roulette wheel picks a chaotic twist before every game. It runs entirely in the browser: no download, no account. Share a room link with a friend and play.
 

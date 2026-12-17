@@ -1,0 +1,4 @@
+# The game has no build step: Netlify publishes this folder as it is.
+[build]
+  publish = "."
+  command = ""
