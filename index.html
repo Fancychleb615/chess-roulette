@@ -216,6 +216,14 @@ table.ranks{width:100%;border-collapse:collapse;margin-top:8px;font-variant-nume
 .board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;height:100%;border-radius:6px;overflow:hidden;touch-action:none;user-select:none}
 .sq{position:relative;display:grid;place-items:center;background:var(--lt)}
 .sq.d{background:var(--dk)}
+.icy .sq{box-shadow:inset 0 0 0 100vmax rgba(205,232,255,.2)}.icy .sq.d{box-shadow:inset 0 0 0 100vmax rgba(140,190,235,.22)}
+.bombB{position:absolute;left:-8px;top:-6px;display:flex;align-items:center;gap:1px;font:700 max(12px,1.9cqw)/1 'IBM Plex Mono',monospace;-webkit-text-stroke:0;text-shadow:none;background:#161412;color:#f3d27a;border-radius:9px;padding:2px 5px 2px 2px;z-index:2;pointer-events:none}
+.bombB.soon{background:#a8262b;color:#fff;animation:bombTick .55s ease-in-out infinite alternate}
+@keyframes bombTick{to{transform:scale(1.18)}}
+@media (prefers-reduced-motion:reduce){.bombB.soon{animation:none}}
+.coin{position:absolute;left:-6px;top:-5px;width:max(15px,2.3cqw);height:max(15px,2.3cqw);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff1b8,#d9a93c 58%,#8a6418);color:#4a3208;font:800 max(9px,1.4cqw)/1 'IBM Plex Sans',sans-serif;-webkit-text-stroke:0;text-shadow:none;box-shadow:0 1px 0 #000;z-index:2;pointer-events:none}
+.example .bombB{font-size:9px;padding:1px 3px 1px 1px;left:-3px;top:-3px;border-radius:6px}.example .coin{width:12px;height:12px;font-size:8px;left:-3px;top:-3px}
+.personaNote{margin:8px 2px 0;font-size:13.5px;color:var(--pMute);min-height:1.4em}
 :root:not([data-custom]) .ancient .sq{background:#e9d8b4}:root:not([data-custom]) .ancient .sq.d{background:#b9976a}
 .sq.last::after{content:"";position:absolute;inset:0;background:rgba(255,210,63,.42)}
 .sq.sel::after{content:"";position:absolute;inset:0;background:rgba(255,210,63,.65)}
@@ -534,6 +542,10 @@ footer{padding-top:18px}
               <select id="level" aria-label="Bot level"><option value="easy">Easy bot</option><option value="normal" selected>Normal bot</option><option value="hard">Hard bot</option><option value="expert">Expert bot</option></select>
               <select id="botColor" aria-label="Your colour"><option value="r">Random side</option><option value="w">Play white</option><option value="b">Play black</option></select>
             </div>
+            <div class="row">
+              <select id="persona" aria-label="Bot personality"><option value="classic">No personality</option><option value="coward">The Coward</option><option value="kamikaze">The Kamikaze</option><option value="pawnstorm">Pawn Storm</option><option value="showoff">The Show-off</option><option value="copycat">The Copycat</option></select>
+            </div>
+            <p class="personaNote" id="personaNote"></p>
           </div>
           <div class="playPane" data-k="local" hidden>
             <button class="go" id="playLocal">Spin and play</button>
@@ -586,6 +598,7 @@ footer{padding-top:18px}
 
     <div class="card2 news">
       <h2>What's new</h2>
+      <div><time>Dec 17</time><span><b>Bot personalities</b> and four new twists: <b>Ice Rink</b>, <b>Hot Potato</b>, <b>Bounty Hunter</b> and <b>Floor is Lava</b>. Also fixed online games sometimes starting out of step.</span></div>
       <div><time>Dec 16</time><span><b>New look</b> and a <b>new leaderboard</b>. Online games now run on our own server.</span></div>
       <div><time>Dec 14</time><span><b>Roulette Run</b> and <b>Army Builder</b> are out.</span></div>
       <div><time>Before</time><span>Spectating, 2v2 for every mode, tournaments and 33 achievements.</span></div>
@@ -819,19 +832,19 @@ footer{padding-top:18px}
 
 <script defer src="shim.js?v=11"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/photon-realtime@4.4.0/photon-realtime-module.js" integrity="sha384-G8FzmK2h0WlsmahKkU7YcY/rvkI0+mY2el1gbx4gFeAeBI2SrZG+EziEfLnW4pRc" crossorigin="anonymous"></script>
-<script defer src="relay.js?v=11"></script>
+<script defer src="relay.js?v=12"></script>
 <script defer src="config.js?v=12"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" integrity="sha384-ZaR6mWzmJtrRibZ1Vm7SoHFr8OXjyAuGAXalGDKqbxFT18oi/z+oZLIRFkpeNor1" crossorigin="anonymous"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" integrity="sha384-I1LYojsZ5RM1cOda44Z2h42Qa6YfsQ1XkXxREnhp4ueYBR/4d1pG1K+NZM537Vsj" crossorigin="anonymous"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" integrity="sha384-Ke0FJhH7LyRqDxZ0wt+/OXV38yfQVu7g9VPEEGjYmB4RVOY/ta04uecRhsMwT7V3" crossorigin="anonymous"></script>
-<script defer src="engine.js?v=11"></script>
-<script defer src="wheel.js?v=13"></script>
+<script defer src="engine.js?v=12"></script>
+<script defer src="wheel.js?v=14"></script>
 <script defer src="fx.js?v=11"></script>
 <script defer src="look.js?v=11"></script>
 <script defer src="four.js?v=11"></script>
 <script defer src="tourney.js?v=11"></script>
 <script defer src="run.js?v=11"></script>
 <script defer src="ach.js?v=11"></script>
-<script defer src="app.js?v=14"></script>
+<script defer src="app.js?v=15"></script>
 </body>
 </html>

@@ -27,6 +27,10 @@
     { id: 'zombie', name: 'Zombie Chess', short: 'The dead switch sides', desc: 'A captured piece leaves a grave. Three moves later it rises there and fights for the player who captured it. If something is standing on the grave, it waits until the square is free.' },
     { id: 'gravity', name: 'Gravity', short: 'Pawns slide forward', desc: 'On every 4th move, all your pawns slide one more square forward if the square ahead is empty. A pawn that slides to the last rank becomes a queen. A pawn shielding its own king holds on.' },
     { id: 'swap', name: 'Body Swap', short: 'Trade armies', desc: 'Every 10 moves, the players trade armies: your opponent\'s position becomes yours, and yours becomes theirs. You keep your colour and your side of the screen. Whoever moved last before the swap also moves first after it.' },
+    { id: 'ice', name: 'Ice Rink', short: 'Pieces slide to the end', desc: 'The board is ice. Bishops, rooks and queens cannot stop halfway: they slide until they hit the edge, one of your own pieces, or an enemy piece, which they capture. Knights, kings and pawns move normally.' },
+    { id: 'potato', name: 'Hot Potato', short: 'Pass the bomb', desc: 'A bomb sits on one piece and goes off after 12 turns, destroying that piece and every piece next to it (kings are blast-proof). Move the bomb piece next to an enemy piece to pass the bomb to them. Capture the bomb piece and the bomb is yours. After a blast, the other side gets the next bomb.' },
+    { id: 'bounty', name: 'Bounty Hunter', short: 'Capture the marked piece', desc: 'Each side has a bounty on one enemy piece, marked with a coin. Capture the marked piece and you win on the spot. If a marked piece dies some other way, the bounty moves to another piece.' },
+    { id: 'lava', name: 'Floor is Lava', short: 'Lava eats the middle', desc: 'Every 6 moves two squares in the middle of the board turn to lava. Nothing can stand on, land on or pass through lava. A piece standing there when it erupts burns, and a king that burns loses. Glowing squares warn you 2 moves ahead.' },
   ];
   EVENTS.push({ id: 'army', name: 'Army Builder', short: 'Buy your own army', desc: 'You both get 39 points to buy any army you like: queens cost 9, rooks 5, bishops and knights 3, pawns 1. Your king and the pawn in front of him stay put. Armies are secret until both of you are ready. No castling.' });
   EVENTS.push({ id: 'dspin', name: 'Double Spin', short: 'Two twists at once', desc: 'The wheel spins twice more and both twists apply at the same time. The twists come from the events you have switched on.' });
@@ -40,6 +44,7 @@
   const CLASH = {
     fog: ['onecheck', 'threecheck', 'atomic', 'blind'], onecheck: ['threecheck'], shatranj: ['shuffle', 'mystery', 'turbo'],
     army: ['shuffle', 'shatranj', 'anti', 'onecheck', 'atomic'], shrink: ['atomic'], mystery: ['zombie', 'vampire'], swap: ['double'],
+    potato: ['kaboom', 'atomic', 'swap', 'anti', 'army'], bounty: ['fog', 'blind', 'anti', 'army'], lava: ['shrink', 'atomic'],
   };
   const fits = (a, b) => (!ONLY[a] || ONLY[a].includes(b)) && (!ONLY[b] || ONLY[b].includes(a)) && !(CLASH[a] || []).includes(b) && !(CLASH[b] || []).includes(a);
   const PART = {}, PAIRS = [];
@@ -98,13 +103,44 @@
     GONE.push(g);
   }
   const shrinkStage = ply => Math.min(6, Math.floor(ply / SHRINK_EVERY));
-  const goneMap = s => (is(s.ev, 'shrink') ? GONE[shrinkStage(s.ply)] : null);
+  // Floor is Lava: every 12 plies a mirrored pair of middle squares erupts, in an order the seed decides.
+  const LAVA_EVERY = 12, LAVA_WARN = 4, LAVA_MAX = 8, LAVA = new Map();
+  const lavaStage = ply => Math.min(LAVA_MAX, Math.floor(ply / LAVA_EVERY));
+  function lavaOrder(seed) {
+    let o = LAVA.get(seed);
+    if (o) return o;
+    const R = rng(seed ^ 0x1a7a), sq = [];
+    for (let i = 16; i < 32; i++) sq.push(i);
+    for (let i = sq.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [sq[i], sq[j]] = [sq[j], sq[i]]; }
+    o = sq.slice(0, LAVA_MAX);
+    if (LAVA.size > 50) LAVA.clear();
+    LAVA.set(seed, o);
+    return o;
+  }
+  const MAPS = new Map();
+  function goneAt(s, ply) {
+    const sh = is(s.ev, 'shrink'), lv = is(s.ev, 'lava');
+    if (!sh && !lv) return null;
+    const a = sh ? shrinkStage(ply) : 0, z = lv ? lavaStage(ply) : 0;
+    if (!lv) return GONE[a];
+    const key = s.seed + '|' + a + '|' + z;
+    let g = MAPS.get(key);
+    if (g) return g;
+    g = GONE[a].slice();
+    for (const q of lavaOrder(s.seed).slice(0, z)) { g[q] = true; g[63 - q] = true; }
+    if (MAPS.size > 200) MAPS.clear();
+    MAPS.set(key, g);
+    return g;
+  }
+  const goneMap = s => goneAt(s, s.ply);
   function shrinkInfo(s) {
-    if (!is(s.ev, 'shrink')) return null;
-    const st = shrinkStage(s.ply);
-    const left = st >= 6 ? Infinity : SHRINK_EVERY - (s.ply % SHRINK_EVERY);
-    const next = st < 6 ? GONE[st + 1].map((g, i) => g && !GONE[st][i]) : null;
-    return { gone: GONE[st], warn: left <= SHRINK_WARN ? next : null, next, left };
+    const sh = is(s.ev, 'shrink'), lv = is(s.ev, 'lava');
+    if (!sh && !lv) return null;
+    const lS = sh && shrinkStage(s.ply) < 6 ? SHRINK_EVERY - (s.ply % SHRINK_EVERY) : Infinity;
+    const lL = lv && lavaStage(s.ply) < LAVA_MAX ? LAVA_EVERY - (s.ply % LAVA_EVERY) : Infinity;
+    const left = Math.min(lS, lL), gone = goneAt(s, s.ply), kind = lL < lS ? 'lava' : 'edge';
+    const next = isFinite(left) ? goneAt(s, s.ply + left).map((g, i) => g && !gone[i]) : null;
+    return { gone, warn: left <= (kind === 'lava' ? LAVA_WARN : SHRINK_WARN) ? next : null, next, left, kind };
   }
 
   // Deterministic RNG so both online players get the same chaos.
@@ -152,6 +188,9 @@
     if (n.v) n.v = n.v.map((x, i) => n.v[i ^ 56]);
     if (n.z) n.z = n.z.map(g => ({ q: g.q ^ 56, p: opp(g.p[0]) + g.p[1], at: g.at }));
     n.checks = { w: n.checks.b, b: n.checks.w };
+    if (n.hunt) n.hunt = { w: n.hunt.b >= 0 ? n.hunt.b ^ 56 : -1, b: n.hunt.w >= 0 ? n.hunt.w ^ 56 : -1 };
+    if (n.bomb) n.bomb = { q: n.bomb.q ^ 56, at: n.bomb.at };
+    if (n.passed) n.passed = n.passed.map(q => q ^ 56);
     n.castle = ['K', 'Q', 'k', 'q'].filter(x => n.castle.includes(x === x.toUpperCase() ? x.toLowerCase() : x.toUpperCase())).join('');
     if (n.ep >= 0) n.ep ^= 56;
     n.last = { from: n.last.from ^ 56, to: n.last.to ^ 56 };
@@ -224,6 +263,16 @@
     return a.join('');
   }
 
+  // A random piece of colour col that is not a king (or a pawn, while there are others).
+  const WORTH = { p: 1, n: 3, b: 3, r: 5, q: 9, f: 2, a: 2 };
+  function pickPiece(b, col, R) {
+    const all = [];
+    for (let i = 0; i < 64; i++) if (b[i] && b[i][0] === col && b[i][1] !== 'k') all.push(i);
+    const big = all.filter(i => b[i][1] !== 'p'), l = big.length ? big : all;
+    return l.length ? l[Math.floor(R() * l.length)] : -1;
+  }
+  const BOMB = 12; // Hot Potato: plies until the bomb goes off
+
   function newGame(evId, seed, army) {
     const ev = evId || 'classic';
     let back = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
@@ -242,11 +291,16 @@
       b[c === 'w' ? (i < 8 ? 56 + i : 40 + i) : i] = t === '.' ? null : c + t;
     }
     const castle = is(ev, 'shatranj') || is(ev, 'shuffle') || is(ev, 'army') ? '' : 'KQkq';
-    return {
+    const g = {
       b, turn: 'w', castle, ep: -1, half: 0, ply: 0, sub: 0, ev, seed: seed >>> 0,
       checks: { w: 0, b: 0 }, over: null, last: null, fx: [], v: is(ev, 'vampire') ? Array(64).fill(null) : null,
       pt: is(ev, 'portal') ? portalPair(seed >>> 0) : null, z: is(ev, 'zombie') ? [] : null,
+      hunt: null, bomb: null,
     };
+    // Bounty Hunter: the same piece on both sides, mirrored. Hot Potato: White starts with the bomb.
+    if (is(ev, 'bounty')) { const q = pickPiece(b.map((p, i) => (i < 8 ? p : null)), 'b', rng((seed >>> 0) ^ 0xb077)); if (q >= 0) g.hunt = { w: q, b: q ^ 56 }; }
+    if (is(ev, 'potato')) { const q = pickPiece(b, 'w', rng((seed >>> 0) ^ 0xb0b)); if (q >= 0) g.bomb = { q, at: BOMB }; }
+    return g;
   }
 
   const royal = s => !is(s.ev, 'fog') && !is(s.ev, 'anti') && !is(s.ev, 'duck');
@@ -315,6 +369,16 @@
     return ['q', 'r', 'b', 'n'];
   }
 
+  // Ice Rink: a sliding piece cannot stop early. It may stop on a capture, or where the next square is blocked.
+  const SLIDER = { b: 1, r: 1, q: 1 };
+  function iceStop(s, from, to, c, G0) {
+    if (s.b[to]) return true;
+    const r = rowOf(to) + Math.sign(rowOf(to) - rowOf(from)), f = colOf(to) + Math.sign(colOf(to) - colOf(from));
+    if (!on(r, f)) return true;
+    const q = r * 8 + f;
+    return !!(G0 && G0[q]) || !!(s.b[q] && (s.b[q][0] === c || s.b[q][0] === 'x'));
+  }
+
   function pseudo(s, c) {
     const moves = [], b = s.b, ev = s.ev;
     const add = (from, to, extra) => {
@@ -325,7 +389,7 @@
         for (const pr of promoOptions(ev)) moves.push(Object.assign({}, m, { promo: pr }));
       } else moves.push(m);
     };
-    const G0 = goneMap(s);
+    const G0 = goneMap(s), ice = is(ev, 'ice');
     const free = q => !b[q] && !(G0 && G0[q]);
     const enemy = q => b[q] && b[q][0] !== c && b[q][0] !== 'x';
     for (let sq = 0; sq < 64; sq++) {
@@ -353,13 +417,13 @@
       const g = s.v && s.v[sq];
       if (t === 'p') pawnSteps(true);
       else {
-        const own = attacksOf(s, sq, c, t, []);
-        if (relayJump(s, sq, t, c)) attacksOf(s, sq, c, 'n', own);
-        for (const to of own) if (!b[to] || enemy(to)) tryAdd(to);
+        const icy = ice && SLIDER[t];
+        for (const to of attacksOf(s, sq, c, t, [])) if ((!b[to] || enemy(to)) && (!icy || iceStop(s, sq, to, c, G0))) tryAdd(to);
+        if (relayJump(s, sq, t, c)) for (const to of attacksOf(s, sq, c, 'n', [])) if (!b[to] || enemy(to)) tryAdd(to);
       }
       if (g && g !== t) {
         if (g === 'p') pawnSteps(false);
-        else for (const to of attacksOf(s, sq, c, g, [])) if (!b[to] || enemy(to)) tryAdd(to);
+        else for (const to of attacksOf(s, sq, c, g, [])) if ((!b[to] || enemy(to)) && !(ice && SLIDER[g] && !iceStop(s, sq, to, c, G0))) tryAdd(to);
       }
       if (t === 'p') continue;
       if (t === 'k' && s.castle) {
@@ -391,8 +455,11 @@
       b: s.b.slice(), turn: s.turn, castle: s.castle, ep: -1, half: s.half + 1, ply: s.ply + 1, sub: s.sub,
       ev: s.ev, seed: s.seed, checks: { w: s.checks.w, b: s.checks.b }, over: null, last: { from: m.from, to: m.to }, fx: [],
       v: s.v ? s.v.slice() : null, pt: s.pt || null, z: s.z ? s.z.slice() : null,
+      hunt: s.hunt ? { w: s.hunt.w, b: s.hunt.b } : null, bomb: s.bomb ? { q: s.bomb.q, at: s.bomb.at } : null,
     };
     const b = n.b, v = n.v, p = b[m.from], c = p[0], t = p[1];
+    const capSq = m.ep ? m.to + (c === 'w' ? 8 : -8) : m.to;
+    let rookMove = null;
     let captured = b[m.to];
     if (m.ep) { const capSq = m.to + (c === 'w' ? 8 : -8); captured = b[capSq]; b[capSq] = null; if (v) v[capSq] = null; }
     b[m.to] = p; b[m.from] = null;
@@ -402,6 +469,7 @@
       const [rf, rt] = m.castle === 'k' ? [home + 3, home + 1] : [home - 4, home - 1];
       b[rt] = b[rf]; b[rf] = null;
       if (v) { v[rt] = v[rf]; v[rf] = null; }
+      rookMove = [rf, rt];
     }
     const RP = rng(s.seed + s.ply * 7919 + 13), rnd = () => ['q', 'r', 'b', 'n'][Math.floor(RP() * 4)];
     let promoted = null;
@@ -430,6 +498,30 @@
         if (v) { v[out] = v[m.to]; v[m.to] = null; }
         if (b[out] === c + 'p' && rowOf(out) === promoRow(c, s.ev)) { promoted = rnd(); b[out] = c + promoted; }
         n.warp = [m.to, out]; n.last.to = out; n.ep = -1;
+      }
+    }
+    // Bounty Hunter and Hot Potato: the marks ride along with their pieces
+    const end = n.warp ? n.warp[1] : m.to, R2 = rng(s.seed + s.ply * 31337 + 5);
+    const follow = q => (q === m.from ? end : rookMove && q === rookMove[0] ? rookMove[1] : q);
+    if (n.hunt) {
+      if (captured && n.hunt[c] === capSq) n.bounty = c;
+      n.hunt.w = follow(n.hunt.w); n.hunt.b = follow(n.hunt.b);
+    }
+    if (n.bomb) {
+      const bm = n.bomb;
+      if (captured && bm.q === capSq) {
+        // whoever takes the bomb piece gets the bomb; a king throws it straight back
+        if (t === 'k') bm.q = pickPiece(b, opp(c), R2); else bm.q = end;
+      } else bm.q = follow(bm.q);
+      // the bomb piece moved next to an enemy: the bomb jumps to the most valuable one
+      if (bm.q === end && b[end] && b[end][0] === c) {
+        let best = -1;
+        for (const [dr, df] of KD) {
+          const rr = rowOf(end) + dr, ff = colOf(end) + df, q = rr * 8 + ff;
+          if (!on(rr, ff) || !b[q] || b[q][0] !== opp(c) || b[q][1] === 'k') continue;
+          if (best < 0 || WORTH[b[q][1]] > WORTH[b[best][1]]) best = q;
+        }
+        if (best >= 0) { n.passed = [end, best]; bm.q = best; }
       }
     }
     // Zombie Chess: dig a grave, then open the mover's graves that are due
@@ -468,19 +560,46 @@
         }
       }
     }
-    // Shrinking Board: the next ring collapses
-    if (is(s.ev, 'shrink')) {
-      const a = shrinkStage(s.ply), z = shrinkStage(n.ply);
-      if (z > a) {
+    // Shrinking Board and Floor is Lava: new squares disappear, and whatever stands there goes with them
+    if (is(s.ev, 'shrink') || is(s.ev, 'lava')) {
+      const A = goneAt(s, s.ply), Z = goneAt(s, n.ply);
+      if (A !== Z) {
+        let any = false;
         for (let i = 0; i < 64; i++) {
-          if (!GONE[z][i] || GONE[a][i]) continue;
+          if (!Z[i] || A[i]) continue;
+          any = true;
           if (b[i]) { b[i] = null; n.fx.push(i); }
           if (v) v[i] = null;
         }
-        if (n.z) n.z = n.z.filter(g => !GONE[z][g.q]);
-        n.collapsed = true;
-        if (n.ep >= 0 && GONE[z][n.ep]) n.ep = -1;
+        if (any) {
+          if (n.z) n.z = n.z.filter(g => !Z[g.q]);
+          n.collapsed = true;
+          if (n.ep >= 0 && Z[n.ep]) n.ep = -1;
+        }
       }
+    }
+    // Hot Potato: the bomb finds a new home if its piece is gone, and goes off when the time is up
+    if (n.bomb) {
+      const bm = n.bomb, ok = q => q >= 0 && b[q] && b[q][0] !== 'x' && b[q][1] !== 'k';
+      if (!ok(bm.q)) bm.q = pickPiece(b, opp(c), R2);
+      if (!ok(bm.q)) n.bomb = null;
+      else if (n.ply >= bm.at) {
+        const who = b[bm.q][0], r = rowOf(bm.q), f = colOf(bm.q);
+        n.boom = bm.q;
+        kill(bm.q);
+        for (const [dr, df] of KD) {
+          const q = (r + dr) * 8 + f + df;
+          if (on(r + dr, f + df) && b[q] && b[q][0] !== 'x' && b[q][1] !== 'k') kill(q);
+        }
+        const q = pickPiece(b, opp(who), R2);
+        n.bomb = q >= 0 ? { q, at: n.ply + BOMB } : null;
+      }
+    }
+    // Bounty Hunter: a marked piece that died some other way passes its bounty on
+    if (n.hunt && !n.bounty) for (const x of ['w', 'b']) {
+      const q = n.hunt[x], col = opp(x);
+      if (q >= 0 && b[q] && b[q][0] === col && b[q][1] !== 'k') continue;
+      n.hunt[x] = pickPiece(b, col, R2);
     }
     // Duck Chess: move the duck (without a duck square, it stays put; the bot's search uses that)
     if (m.duck != null && m.duck >= 0) {
@@ -526,7 +645,7 @@
       moves = moves.filter(m => {
         const n = applyRaw(s, m);
         const myK = findKing(n, c);
-        if (myK < 0) return is(s.ev, 'shrink') && n.collapsed; // can't blow up own king; may let it fall
+        if (myK < 0) return (is(s.ev, 'shrink') || is(s.ev, 'lava')) && n.collapsed; // can't blow up own king; may let it fall
         if (is(s.ev, 'atomic') && findKing(n, o) < 0) return true; // blowing up their king wins
         return !attacked(n, myK, o);
       });
@@ -548,10 +667,12 @@
     const win = (w, why) => ({ winner: w, reason: why });
     const kM = findKing(n, mover), kO = findKing(n, other);
     if (!is(ev, 'anti')) {
-      const fell = is(ev, 'shrink') && n.collapsed;
-      if (kO < 0 && kM < 0) return { winner: null, reason: 'Both kings fell into the void' };
-      if (kO < 0) return win(mover, fell ? 'The king fell into the void' : is(ev, 'atomic') ? 'King blown up' : 'King captured');
-      if (kM < 0) return win(other, fell ? 'The king fell into the void' : 'King lost');
+      const fell = (is(ev, 'shrink') || is(ev, 'lava')) && n.collapsed, lava = is(ev, 'lava') && !is(ev, 'shrink');
+      const how = lava ? 'The king burned in the lava' : 'The king fell into the void';
+      if (kO < 0 && kM < 0) return { winner: null, reason: lava ? 'Both kings burned in the lava' : 'Both kings fell into the void' };
+      if (kO < 0) return win(mover, fell ? how : is(ev, 'atomic') ? 'King blown up' : 'King captured');
+      if (kM < 0) return win(other, fell ? how : 'King lost');
+      if (n.bounty) return win(n.bounty, 'Bounty collected');
     }
     if (is(ev, 'anti')) {
       for (const col of [n.turn, opp(n.turn)]) if (material(n, col) === 0) return win(col, 'Lost every piece');
@@ -573,6 +694,7 @@
     }
     if (n.half >= 100) return { winner: null, reason: '50-move rule' };
     if (n.z && n.z.length) return null; // the dead may still rise
+    if (n.bomb || n.hunt) { const l = n.b.filter(p => p && p[0] !== 'x'); if (l.length > 2) return null; }
     const left = n.b.filter(p => p && p[0] !== 'x');
     if (left.length === 2 && left.every(p => p[1] === 'k')) return { winner: null, reason: 'Only kings left' };
     if (left.length === 3 && left.some(p => p[1] === 'n' || p[1] === 'b')) return { winner: null, reason: 'Not enough material' };
@@ -604,6 +726,7 @@
     if (m.duck != null && m.duck >= 0) str += '@' + sqName(m.duck);
     if (rose && rose.length) str += ' ☠' + rose.map(sqName).join(',');
     if (n.swapped) str += ' ⇄';
+    if (n.boom != null) str += ' 💣';
     return str;
   }
 

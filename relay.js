@@ -16,7 +16,7 @@ var module = undefined, exports = undefined; window.require = undefined; // set 
       let ws;
       try { ws = this.ws = new WebSocket(this.url); } catch (e) { setTimeout(() => this.down(0), 0); return; }
       const late = setTimeout(() => { if (!this.boot) { this.down(0); ws.close(); } }, 6000);
-      ws.onopen = () => this.say({ o: 'hi', v: 7, u: this.uid });
+      ws.onopen = () => this.say({ o: 'hi', v: 8, u: this.uid });
       ws.onclose = e => { clearTimeout(late); this.down(e.code); };
       ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (this.ws) this.got(m); };
     }
@@ -77,7 +77,7 @@ var module = undefined, exports = undefined; window.require = undefined; // set 
   const ms = v => Math.max(-1e4, Math.min(36e5, Number.isFinite(v) ? v : 0));
 
   // the start of a game
-  const start = v => { const d = obj(v); return { seed: seed(d.seed), ev: isEv(d.ev) ? d.ev : 'classic', deck: deck(d.deck), white: nr(d.white), black: nr(d.black), duck: nr(d.duck), tc: clock(d.tc), tm: tm(d.tm) }; };
+  const start = v => { const d = obj(v); return { unknown: typeof d.ev === 'string' && !!d.ev && !isEv(d.ev), seed: seed(d.seed), ev: isEv(d.ev) ? d.ev : 'classic', deck: deck(d.deck), white: nr(d.white), black: nr(d.black), duck: nr(d.duck), tc: clock(d.tc), tm: tm(d.tm) }; };
   // a copy of a game that is going on
   function game(v) {
     const d = obj(v);

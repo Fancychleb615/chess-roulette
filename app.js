@@ -200,6 +200,7 @@ function moveSound(n, m) {
   else snd.play('move');
   const extra = n.swapped ? 'swap' : n.rose && n.rose.length ? 'rise' : n.slid && n.slid.length ? 'slide' : n.warp ? 'warp' : '';
   if (extra) snd.play(extra);
+  if (n.passed) toast('The bomb changed hands!');
 }
 function setMute() { $('mute').textContent = snd.on ? 'Sound on' : 'Sound off'; $('mute').setAttribute('aria-pressed', String(!snd.on)); }
 setMute();
@@ -625,11 +626,13 @@ function render() {
     const power = shown && s.v && s.v[sq];
     if (shown) {
       const badge = power ? `<span class="anc vamp">${glyph(power)}</span>` : p[1] === 'f' ? '<span class="anc">F</span>' : p[1] === 'a' ? '<span class="anc">A</span>' : '';
-      inner += `<span class="pc ${p[0]}">${window.CRLook.glyph(p[0], p[1])}${badge}</span>`;
+      const left = s.bomb && s.bomb.q === sq && !s.over ? s.bomb.at - s.ply : 0;
+      const mark = left ? `<span class="bombB${left <= 2 ? ' soon' : ''}">💣${left}</span>` : s.hunt && (s.hunt.w === sq || s.hunt.b === sq) && !s.over ? '<span class="coin">$</span>' : '';
+      inner += `<span class="pc ${p[0]}">${window.CRLook.glyph(p[0], p[1])}${badge}${mark}</span>`;
     }
     if (d % 8 === 0) inner += `<span class="co r">${8 - r}</span>`;
     if (d >= 56) inner += `<span class="co f">${'abcdefgh'[f]}</span>`;
-    const label = (shown ? (p === 'xd' ? 'Duck' : cname(p[0]) + ' ' + PNAME[p[1]]) + (power ? ` with ${PNAME[power]} powers` : '') + ' on ' : '') + E.sqName(sq) + (shr && shr.gone[sq] ? ' (collapsed)' : '') + (s.pt && s.pt.includes(sq) ? ' (portal)' : '') + (grave && !s.over ? ` (grave: ${cname(grave.p[0])} ${PNAME[grave.p[1]]} rises in ${E.graveIn(s, grave)})` : '');
+    const label = (shown ? (p === 'xd' ? 'Duck' : cname(p[0]) + ' ' + PNAME[p[1]]) + (power ? ` with ${PNAME[power]} powers` : '') + ' on ' : '') + E.sqName(sq) + (shr && shr.gone[sq] ? (shr.kind === 'lava' || E.is(s.ev, 'lava') ? ' (lava)' : ' (collapsed)') : '') + (s.bomb && s.bomb.q === sq && !s.over ? ` (bomb: goes off in ${s.bomb.at - s.ply} turns)` : '') + (s.hunt && (s.hunt.w === sq || s.hunt.b === sq) && !s.over ? ' (bounty)' : '') + (s.pt && s.pt.includes(sq) ? ' (portal)' : '') + (grave && !s.over ? ` (grave: ${cname(grave.p[0])} ${PNAME[grave.p[1]]} rises in ${E.graveIn(s, grave)})` : '');
     html += `<div class="${cls.join(' ')}" data-sq="${sq}" role="gridcell" aria-label="${label}">${inner}</div>`;
   }
   $('board').innerHTML = html;
@@ -640,6 +643,7 @@ function render() {
   fogWas = hid.length && !reviewing ? { g: G, s, eye, hid } : null;
   let lost = null; // squares that just fell
   $('board').parentElement.classList.toggle('ancient', E.is(s.ev, 'shatranj'));
+  $('board').parentElement.classList.toggle('icy', E.is(s.ev, 'ice'));
   if (G.anim) {
     const a = G.anim; G.anim = null;
     if (!(vis && !vis.has(a.to))) { slide(a.from, a.to); if (a.rook) slide(a.rook[0], a.rook[1]); }
@@ -742,7 +746,11 @@ function renderTurn() {
   if (!s.over && E.is(s.ev, 'double')) sub = s.sub === 1 ? 'Second move of this turn' : (s.ply === 0 ? 'White\'s first turn is a single move' : 'First move of two');
   if (!s.over && E.royal(s) && E.inCheck(s, s.turn)) sub = (sub ? sub + '. ' : '') + 'Check!';
   const shr = E.shrinkInfo(s);
-  if (!s.over && shr && isFinite(shr.left)) sub = (sub ? sub + ' ' : '') + (shr.left <= 2 ? 'The edge collapses after this move!' : `The edge collapses in ${Math.ceil(shr.left / 2)} moves.`);
+  if (!s.over && shr && isFinite(shr.left)) {
+    const what = shr.kind === 'lava' ? 'Lava erupts' : 'The edge collapses';
+    sub = (sub ? sub + ' ' : '') + (shr.left <= 2 ? `${what} after this move!` : `${what} in ${Math.ceil(shr.left / 2)} moves.`);
+  }
+  if (!s.over && s.bomb) { const l = s.bomb.at - s.ply; sub = (sub ? sub + ' ' : '') + (l <= 1 ? 'The bomb goes off after this move!' : `The bomb goes off in ${l} turns.`); }
   for (const [id, what] of [['swap', 'Armies swap'], ['gravity', 'Pawns slide']]) {
     const cd = E.countdown(s, id);
     if (s.over || !cd) continue;
@@ -906,7 +914,7 @@ function promoPicker(ms, dropped) {
 }
 
 function posKey(s) {
-  return s.b.join(',') + s.turn + s.castle + s.ep + s.sub + (E.is(s.ev, 'threecheck') ? '' + s.checks.w + s.checks.b : '') + (s.v ? s.v.join() : '') + (E.is(s.ev, 'shrink') ? '|' + Math.floor(s.ply / 16) : '') + (s.z ? '|' + s.z.map(g => g.q + g.p + Math.max(0, g.at - s.ply)).join() : '') + (E.is(s.ev, 'gravity') ? '|' + E.countdown(s, 'gravity') : '');
+  return s.b.join(',') + s.turn + s.castle + s.ep + s.sub + (E.is(s.ev, 'threecheck') ? '' + s.checks.w + s.checks.b : '') + (s.v ? s.v.join() : '') + (E.is(s.ev, 'shrink') ? '|' + Math.floor(s.ply / 16) : '') + (E.is(s.ev, 'lava') ? '|L' + Math.floor(s.ply / 12) : '') + (s.bomb ? '|B' + s.bomb.q + ':' + (s.bomb.at - s.ply) : '') + (s.hunt ? '|H' + s.hunt.w + ',' + s.hunt.b : '') + (s.z ? '|' + s.z.map(g => g.q + g.p + Math.max(0, g.at - s.ply)).join() : '') + (E.is(s.ev, 'gravity') ? '|' + E.countdown(s, 'gravity') : '');
 }
 
 function commit(m, remote, dropped, ck) {
@@ -936,7 +944,8 @@ function commit(m, remote, dropped, ck) {
   if (G.run) window.CRRun.moved(G);
   render();
   if (G.s.over) { const g = G; setTimeout(() => { if (G === g) endGame(); }, 700); return; }
-  if (G.s.collapsed) toast('The edge of the board collapsed!');
+  if (G.s.collapsed) toast(E.is(G.s.ev, 'lava') ? 'Lava erupted!' : 'The edge of the board collapsed!');
+  if (G.s.boom != null) toast('The bomb went off!');
   if (G.mode !== 'local' && !G.watch && before.turn === G.my) window.CRAch.move(G.s, G.my, m);
   if (G.s.swapped) toast(G.mode === 'local' || G.watch ? 'Body swap! White and Black traded armies.' : 'Body swap! You now play the other army.');
   if (G.s.rose && G.s.rose.length) toast('The dead rise!');
@@ -1004,7 +1013,7 @@ setInterval(() => {
 let botWorker = null;
 function getBot() {
   if (!botWorker) {
-    botWorker = new Worker('bot.js?v=11');
+    botWorker = new Worker('bot.js?v=12');
     botWorker.onmessage = e => {
       const { id, move } = e.data;
       if (!G || id !== botId || G.s.over) return;
@@ -1012,7 +1021,7 @@ function getBot() {
         if (!G || id !== botId || G.s.over) return;
         botBusy = false;
         const m = move && G.legal.find(x => x.from === move.from && x.to === move.to && (x.promo || '') === (move.promo || ''));
-        if (m) commit(withDuck(m, move.duck)); else renderTurn();
+        if (m) { commit(withDuck(m, move.duck)); botSays(G && G.s); } else renderTurn();
       }, 250);
     };
   }
@@ -1021,7 +1030,7 @@ function getBot() {
 function maybeBot() {
   if (!G || G.mode !== 'bot' || G.build || G.s.over || G.s.turn === G.my) { botBusy = false; return; }
   botBusy = true; renderTurn();
-  getBot().postMessage({ s: G.s, level: G.level, id: ++botId });
+  getBot().postMessage({ s: G.s, level: G.level, persona: G.persona || 'classic', id: ++botId });
 }
 
 /* ---------- game over ---------- */
@@ -1189,8 +1198,8 @@ function again() {
     net.askAgain();
     return;
   }
-  const o = { mode: G.mode, my: G.mode === 'bot' ? (G.myPref === 'r' ? pick(['w', 'b']) : G.myPref) : null, level: G.level, myPref: G.myPref, tc: tcPick };
-  o.names = G.mode === 'bot' ? botNames(o.my, o.level) : G.names;
+  const o = { mode: G.mode, my: G.mode === 'bot' ? (G.myPref === 'r' ? pick(['w', 'b']) : G.myPref) : null, level: G.level, persona: G.persona, myPref: G.myPref, tc: tcPick };
+  o.names = G.mode === 'bot' ? botNames(o.my, o.level, o.persona) : G.names;
   localSpinScreen((ev, seed) => startGame(Object.assign(o, { ev, seed })));
 }
 $('againBtn').addEventListener('click', again);
@@ -1226,14 +1235,55 @@ function runGame(p, old) {
 }
 function runTimeUp() { if (G && G.run && !G.s.over) finish({ winner: E.opp(G.my), reason: 'The round ran out of time' }); }
 
+/* ---------- bot personalities ---------- */
+// How each one plays lives in bot.js. Here: its name, a one-line description, and what it says during a game.
+const PERSONA = {
+  classic: { name: 'Bot', note: 'Plays it straight. No personality, no mercy.' },
+  coward: { name: 'The Coward', note: 'Hates losing pieces. Hides at home and dodges every trade.', say: {
+    start: ['please be gentle.', 'i\'ll just stay over here.', 'can we call it a draw already?'],
+    cap: ['sorry! it was an accident!', 'i didn\'t mean that.', 'oh no. now you\'re angry.'],
+    check: ['check! please don\'t hurt me.', 'check... is that bad for you or for me?'] } },
+  kamikaze: { name: 'The Kamikaze', note: 'Charges forward and trades everything. Sometimes for nothing.', say: {
+    start: ['no retreat. no surrender. no plan.', 'everyone forward!', 'i\'m here to trade everything.'],
+    cap: ['worth it.', 'for glory!', 'i\'ll trade you for that. and that.'],
+    check: ['CHAAARGE!', 'here i come!'] } },
+  pawnstorm: { name: 'Pawn Storm', note: 'Throws every pawn up the board as fast as it can.', say: {
+    start: ['the pawns are coming.', 'eight pawns. one direction.'],
+    cap: ['pawn power.', 'never underestimate a pawn.'],
+    check: ['a pawn says hi.', 'keep marching!'] } },
+  showoff: { name: 'The Show-off', note: 'Walks its king into the middle of the board. On purpose.', say: {
+    start: ['watch this.', 'my king doesn\'t hide. my king performs.'],
+    cap: ['too easy.', 'did you see that?'],
+    check: ['check. obviously.', 'and the crowd goes wild.'] } },
+  copycat: { name: 'The Copycat', note: 'Copies your moves, mirrored, whenever it safely can.', say: {
+    start: ['you go first. i\'ll take it from there.', 'monkey see, monkey do.'],
+    cap: ['i learned that from you.', 'copied that one too.'],
+    check: ['check. you taught me that.', 'check! just like you.'] } },
+};
+let personaPick = store.get('cr.persona', 'classic');
+if (!PERSONA[personaPick]) personaPick = 'classic';
+$('persona').value = personaPick;
+const showPersona = () => { $('personaNote').textContent = PERSONA[personaPick].note; };
+showPersona();
+$('persona').addEventListener('change', () => { personaPick = PERSONA[$('persona').value] ? $('persona').value : 'classic'; store.set('cr.persona', personaPick); showPersona(); });
+// The bot talks now and then: at the start, when it captures, when it gives check.
+function botSays(s, start) {
+  const P = G && PERSONA[G.persona], lines = P && P.say;
+  if (!lines || !s || (!start && (s.over || s.turn !== G.my))) return;
+  const k = start ? 'start' : s.gaveCheck ? 'check' : s.captured ? 'cap' : '';
+  if (!k || (!start && Math.random() > (k === 'check' ? 0.6 : 0.4))) return;
+  toast(`${P.name}: "${pick(lines[k])}"`);
+}
+
 /* ---------- home buttons ---------- */
-function botNames(my, level) {
-  const bot = { easy: 'Bot (easy)', normal: 'Bot (normal)', hard: 'Bot (hard)', expert: 'Bot (expert)' }[level];
+function botNames(my, level, persona) {
+  const P = PERSONA[persona] && persona !== 'classic' ? PERSONA[persona].name : 'Bot';
+  const bot = `${P} (${level})`;
   return my === 'w' ? { w: myName, b: bot } : { w: bot, b: myName };
 }
 $('playBot').addEventListener('click', () => {
-  const pref = $('botColor').value, my = pref === 'r' ? pick(['w', 'b']) : pref, level = $('level').value;
-  localSpinScreen((ev, seed) => startGame({ mode: 'bot', my, level, myPref: pref, names: botNames(my, level), ev, seed, tc: tcPick }));
+  const pref = $('botColor').value, my = pref === 'r' ? pick(['w', 'b']) : pref, level = $('level').value, persona = personaPick;
+  localSpinScreen((ev, seed) => { startGame({ mode: 'bot', my, level, persona, myPref: pref, names: botNames(my, level, persona), ev, seed, tc: tcPick }); setTimeout(() => botSays(G && G.s, true), 600); });
 });
 $('playLocal').addEventListener('click', () => {
   localSpinScreen((ev, seed) => startGame({ mode: 'local', my: null, names: { w: 'White', b: 'Black' }, ev, seed, tc: tcPick }));
@@ -1242,6 +1292,10 @@ $('playLocal').addEventListener('click', () => {
 /* ---------- online (our own server if config.js has one, with Photon as the backup) ---------- */
 const net = (() => {
   let c = null, inLobby = false, pending = null, quick = false, rejoining = false, busy = false, wantSync = false, lastDuck = 0;
+  // Moves that arrive while my wheel is still spinning. The other player's wheel may finish first (a faster phone, or
+  // mine was paused in the background), so they can move before my game exists. Keep those and play them when it starts.
+  let early = null;
+  const GAME_CODES = [2, 3, 6, 11, 12, 13, 14, 16];
   const waitT = {};
   const names = {}, elos = {}, elos4 = {};
   // Watching: iWatch = I chose to sit out, watchers = others who did. In tournaments "viewers" are people who follow
@@ -1330,7 +1384,7 @@ const net = (() => {
     via = pi ? 'pi' : 'photon';
     const L = pi ? null : LBC(), LOBBY = pi ? 'lobby' : L.State.JoinedLobby, OFF = pi ? 'off' : L.State.Disconnected;
     let up = false;
-    c = pi ? new window.CRRelay(CFG.server) : new L(Photon.ConnectionProtocol.Wss, CFG.photonAppId, (CFG.appVersion || '1.0') + '-7');
+    c = pi ? new window.CRRelay(CFG.server) : new L(Photon.ConnectionProtocol.Wss, CFG.photonAppId, (CFG.appVersion || '1.0') + '-8');
     c.setUserId(uid);
     c.onStateChange = st => {
       inLobby = st === LOBBY;
@@ -1442,7 +1496,8 @@ const net = (() => {
       if (code === 34) d = { game: d.game ? Safe.game(d.game) : null };
       if (code === 20 && !Safe.seats(d.seats)) return;
       awayNow[from] = false;
-      if ([2, 3, 6, 11, 12, 13, 14, 16].includes(code) && !seatOf(from)) return; // a move or offer from someone who is not in my game
+      if (early && GAME_CODES.includes(code)) { early.push([code, d, from]); return; }
+      if (GAME_CODES.includes(code) && !seatOf(from)) return; // a move or offer from someone who is not in my game
       if (code === 33) { // someone wants to follow my match, or stops
         if (!d.on) { delete viewers[from]; return; }
         viewers[from] = String(d.k);
@@ -1664,6 +1719,7 @@ const net = (() => {
   }
 
   function onStart(d) {
+    if (d.unknown) { early = null; showRoom(); const msg = 'Your friend has a newer version of the game. Press Ctrl+F5 to refresh, then start again.'; status(msg, true); toast(msg); return; }
     const st = seats(d), my = st.my;
     wantSync = false; autoWatch = false; kind = d.duck ? 3 : 2;
     if (watchKey) unfollow();
@@ -1672,11 +1728,15 @@ const net = (() => {
     botId++; stopSf(); reviewing = false;
     const deck = (Array.isArray(d.deck) ? d.deck : []).filter(id => E.EV[id]);
     const ev = E.EV[d.ev] ? d.ev : 'classic';
+    early = [];
     doSpin(deck.length ? deck : [ev], ev, d.seed, () => {
+      const held = early || []; early = null;
       if (!inRoom()) return;
       busy = false;
       if (d.tm && !window.CRT.wants(d.tm)) { showRoom(); return; } // decided while the wheel was spinning
       startGame(Object.assign(st, { ev, seed: d.seed, tc: d.tc, deck, tm: d.tm || null }));
+      // play what the other side already did while my wheel was still turning
+      for (const [code, x, from] of held) { if (!c || !G) break; c.onEvent(code, x, from); }
       // someone may have left or dropped while the wheel was spinning
       for (const k in G.nr) {
         const a = actors().find(x => x.actorNr === G.nr[k]);
@@ -2094,6 +2154,10 @@ const EXAMPLES = {
   zombie: ['r.bqk..r pp...ppp ..np.n.. ....p... ..B.P... .....Q.. PPPP.PPP RNB.K..R', { last: 'f6', grave: 'd4' }, 'that knight on f6 died 3 moves ago. it\'s back. it\'s on their side now.'],
   gravity: ['rnbqkbnr pppppppp ........ ........ ..PPP... PP...PPP ........ RNBQKBNR', { last: 'c4 d4 e4 a3 b3 f3 g3 h3' }, 'every 4th move your pawns slide forward a square. like it or not.'],
   swap: ['RNBQKB.R PPPP.PPP .....N.. ....P... ....p... ........ pppp.ppp rnbqkbnr', {}, 'every 10 moves you swap armies. your great position? theirs now.'],
+  ice: ['....k... ........ ...p.... ........ ........ ........ ........ R...K...', { sel: 'a1', mv: 'a8 d1' }, 'on ice this rook can only go to a8 or d1. no stopping halfway.'],
+  potato: ['....k... ...pp... ....p... ...N.... ........ ........ ...PP... ....K...', { last: 'c3 d5', bomb: 'e6' }, 'the knight carried the bomb next to their pawn. now it\'s their problem. 3 turns left.'],
+  bounty: ['rnbqkbnr pppppppp ........ ........ ........ ........ PPPPPPPP RNBQKBNR', { coin: 'g8 g1' }, 'take the knight with the coin and you win. right away. even move 3.'],
+  lava: ['r...k..r ppp..ppp ..n..n.. ...p.... ....P... ..N..N.. PPP..PPP R...K..R', { gone: 'e5 d4 b6 g3', crack: 'c5 f4' }, 'the middle is melting. the glowing squares go next.'],
   army: ['nnnnknnn pppppppp ........ ........ ........ ........ PPP.PPPP Q.Q.KQRR', {}, '39 points to spend however you like. yes, three queens is allowed.'],
   dspin: ['rnbqkbnr pppp.ppp ........ ...Dp... ....P... .....N.. PPPP.PPP RNBQKB.R', { fog: 'a8 b8 c8 d8 e8 f8 g8 h8 a7 b7 c7 d7 e7 f7 g7 h7 a6 b6 g6 h6' }, 'two twists at once. here: Duck Chess in the fog. have fun.'],
 };
@@ -2115,12 +2179,14 @@ function drawExample(id) {
     else if (c !== '.' && !(fog(m) && c === c.toLowerCase())) {
       const side = c === c.toUpperCase() ? 'w' : 'b', t = c.toLowerCase();
       const badge = m.includes('vamp') ? `<span class="anc vamp">${glyph('r')}</span>` : t === 'f' ? '<span class="anc">F</span>' : t === 'a' ? '<span class="anc">A</span>' : '';
-      inner += `<span class="pc ${side}">${window.CRLook.glyph(side, t)}${badge}</span>`;
+      const mark = m.includes('bomb') ? '<span class="bombB">💣3</span>' : m.includes('coin') ? '<span class="coin">$</span>' : '';
+      inner += `<span class="pc ${side}">${window.CRLook.glyph(side, t)}${badge}${mark}</span>`;
     }
     return `<div class="${cls.join(' ')}">${inner}</div>`;
   }).join('');
   $('exText').innerHTML = `<b>${esc(E.EV[ex] ? E.EV[ex].name : 'Zombie Chess')}</b>${esc(line)}`;
   $('exBoard').dataset.ev = ex;
+  $('exBoard').parentElement.classList.toggle('icy', ex === 'ice');
 }
 drawExample('zombie');
 $('pieceSet').addEventListener('change', () => setTimeout(() => drawExample($('exBoard').dataset.ev)));
